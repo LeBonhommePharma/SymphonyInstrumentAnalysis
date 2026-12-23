@@ -139,5 +139,13 @@
         "hit": "10 + streak; one award per needed-note appearance",
         "persist": "web localStorage crayon-piano-scores; iOS UserDefaults; TUI ~/.crayon_piano_scores.json",
         "keys": "score, allTime, bestBySource (live / demo / wav name)"
+    },
+    "web": {
+        "$comment": "Where the public page differs from the shared surface above. The TUI and iOS layouts are unchanged.",
+        "design": "docs/ds/tokens.css + docs/ds/bonhomme.css; no chrome colour is defined in web/keyboard.html",
+        "order": "title + score, clock, tempo and La readouts | actions, toggles, scenes | spectrum over the 88 keys, edge to edge | notes to press + typing board, beside tracks + lanes + chroma | Micro · loopback · Flux",
+        "axis": "spectrum and keys share one x: key centre = (midi − 20.5) / 88 at the current concert A",
+        "defaultScene": "night (the design system ink); a scene sticks only once it is pressed",
+        "hit": "crayon fill, ink gap, Mint ring"
     }
 }

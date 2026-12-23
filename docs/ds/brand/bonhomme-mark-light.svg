@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-8 0 64 48" role="img" aria-label="Le Bonhomme Pharma">
+<!-- Le Bonhomme Pharma mark v2. Source of truth: design-system/MASTER.md, "The Bonhomme mark". Colours are tokens.css values. -->
+<title>Le Bonhomme Pharma</title>
+<g fill="none" stroke-width="2.2" stroke-linecap="round">
+  <path stroke="#00805B" d="M4 29.6L-6.5 27.4"/>
+  <path stroke="#E2001C" d="M4.4 34.6L-5.5 37"/>
+  <path stroke="#8150E9" d="M44 29.6L54.5 27.4"/>
+  <path stroke="#0075BB" d="M43.6 34.6L53.5 37"/>
+</g>
+<path fill="#1e293b" fill-rule="evenodd" d="M4 6Q4 3 7 5Q13 7.5 16.5 11.2Q24 15.2 31.5 11.2Q35 7.5 41 5Q44 3 44 6L43 21C49 39 33 43 24 43S-1 39 5 21ZM9 21Q18 21 20 28Q11 30 9 21ZM39 21Q30 21 28 28Q37 30 39 21Z"/>
+<path fill="#A75E00" stroke="#A75E00" stroke-width="0.9" stroke-linejoin="round" d="M20.6 30.6L24 34.4L27.4 30.6Z"/>
+</svg>

@@ -1,0 +1,626 @@
+/* COPY of tokens.css from LeBonhommePharma/lebonhommepharma.github.io (commit d0556e6).
+   Only the font url() paths differ. Do not edit a value here: a colour is born in the site
+   repo's tokens.css (design-system/MASTER.md), then this file is replaced whole. */
+/* ============================================================
+   @flexaidds/tokens — FlexAIDΔS palette v2
+   Le Bonhomme Pharma · Montréal
+
+   The approved palette from `Color & Type Pairings.dc.html`,
+   option 6a. Seven key colors, each bound to a thermodynamic
+   quantity; the binding is the system, so a key color is never
+   reassigned to a different quantity.
+
+       ΔG = ΔH − TΔS − TΔS_vib
+
+   Load this before your own styles. It defines tokens only —
+   no element rules, so it cannot fight a consuming stylesheet.
+   For the semantic element styles the design system ships
+   (body grid, .eyebrow, .stat-value, .brand), see `elements.css`.
+
+   Contrast ratios below are measured against the ink (#08091A)
+   and computed from the WCAG 2.1 relative-luminance formula;
+   two differ from the numbers printed on the board — see
+   ../../README.md, "Corrections".
+
+   palette-check-ignore-start
+   Retired — do not reintroduce:
+     gold #FBBF24 · pale gold #FDE68A · any yellow · cyan #22D3EE
+     salmon #C2456F · wine #DA2F63 · steel #6E7C99
+     maraschino #FF2600 (orange cast) · snow #FFFFFF (too loud)
+   palette-check-ignore-end
+   ============================================================ */
+
+/* ───────── WEBFONTS ─────────
+   Self-hosted from /assets/fonts/, no third-party request. All four
+   families are SIL Open Font License 1.1; the licence texts are in
+   /assets/fonts/licenses/.
+
+   Each file is the family's variable font cut to one Unicode subset,
+   so a single download per subset covers every weight the system
+   uses — the weight ranges below are the files' own wght axes.
+   An @font-face only registers a face: nothing downloads until a
+   page sets text in that family and that script. Instrument Serif is
+   registered italic only, because the editorial role is italic only.
+
+   Space Grotesk ships no Greek subset, so a Δ set in the display
+   face falls through to Manrope, the next family in its stack. */
+
+@font-face {
+  font-family: 'Space Grotesk';
+  font-style: normal;
+  font-weight: 300 700;
+  font-display: swap;
+  src: url('fonts/space-grotesk-latin-ext.woff2') format('woff2');
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: 'Space Grotesk';
+  font-style: normal;
+  font-weight: 300 700;
+  font-display: swap;
+  src: url('fonts/space-grotesk-latin.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: 'Manrope';
+  font-style: normal;
+  font-weight: 200 800;
+  font-display: swap;
+  src: url('fonts/manrope-greek.woff2') format('woff2');
+  unicode-range: U+0370-0377, U+037A-037F, U+0384-038A, U+038C, U+038E-03A1, U+03A3-03FF;
+}
+@font-face {
+  font-family: 'Manrope';
+  font-style: normal;
+  font-weight: 200 800;
+  font-display: swap;
+  src: url('fonts/manrope-latin-ext.woff2') format('woff2');
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: 'Manrope';
+  font-style: normal;
+  font-weight: 200 800;
+  font-display: swap;
+  src: url('fonts/manrope-latin.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: 'JetBrains Mono';
+  font-style: normal;
+  font-weight: 100 800;
+  font-display: swap;
+  src: url('fonts/jetbrains-mono-greek.woff2') format('woff2');
+  unicode-range: U+0370-0377, U+037A-037F, U+0384-038A, U+038C, U+038E-03A1, U+03A3-03FF;
+}
+@font-face {
+  font-family: 'JetBrains Mono';
+  font-style: normal;
+  font-weight: 100 800;
+  font-display: swap;
+  src: url('fonts/jetbrains-mono-latin-ext.woff2') format('woff2');
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: 'JetBrains Mono';
+  font-style: normal;
+  font-weight: 100 800;
+  font-display: swap;
+  src: url('fonts/jetbrains-mono-latin.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: 'Instrument Serif';
+  font-style: italic;
+  font-weight: 400;
+  font-display: swap;
+  src: url('fonts/instrument-serif-italic-latin-ext.woff2') format('woff2');
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: 'Instrument Serif';
+  font-style: italic;
+  font-weight: 400;
+  font-display: swap;
+  src: url('fonts/instrument-serif-italic-latin.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+:root {
+  /* ───────── SURFACES ─────────
+     Indigo ink, never navy. Panels are translucent washes of
+     the ink rather than solid mid-tones, so the grid shows
+     through. */
+  --bg:       #08091A;                  /* page ink                */
+  --bg-panel: rgba(17, 18, 38, 0.92);   /* nav, fixed panels       */
+  --bg-card:  rgba(17, 18, 38, 0.82);   /* cards                   */
+  --bg-alt:   rgba(12, 13, 30, 0.55);   /* alternating bands       */
+
+  --fg:       #E4E3F5;                  /* body text     15.60:1   */
+  --fg-muted: #8D8CB0;                  /* secondary      6.12:1   */
+
+  /* Figure ink: the neutral a figure is DRAWN in where no quantity
+     applies (Mol* ligand carbon and the outline pass). Bound to no
+     quantity, so it is not a key colour and is not solved: it follows
+     the text colour into the light theme. WebGL cannot take var(), so
+     a viewer reads it with getComputedStyle, never as a literal. */
+  --fig-ink:  var(--fg);
+
+  /* ───────── KEY COLORS ─────────
+     Semantic, not decorative. Each carries a quantity. */
+  --mint:       #45E0A8;   /* ΔH · enthalpy · brand primary      11.73:1 */
+  --violet:     #8B5CF6;   /* ΔS · configurational entropy        4.66:1 */
+  --tangerine:  #FF9300;   /* ΔG · free energy · stats            8.86:1 */
+  --firetruck:  #F5232B;   /* T  · temperature · hot anchor       4.85:1 */
+  --aqua:       #00A2FF;   /* ΔS_vib · vibrational · tENCoM       7.15:1 */
+  --strawberry: #FF2F92;   /* receptor · pocket · eyebrows        5.71:1 */
+  --magnesium:  #DCDCE4;   /* baseline · apo · reference line    14.47:1 */
+
+  /* Violet (4.66:1) and firetruck (4.85:1) clear WCAG AA for
+     normal text but have no headroom. Hold firetruck to 12px
+     and up; prefer --state-fail-text for small failure labels. */
+
+  /* ───────── KEY COLORS AS FOREGROUND ─────────
+     Use these, not the bare key color, for anything a person has
+     to READ: text, icons, rules, chart strokes over the page.
+
+     WHY THEY EXIST
+     Contrast is a (foreground, background) pair, and the block
+     below freezes the key colors across both themes. That keeps
+     identity — correctly — but it froze only one half of the
+     pair. Measured against the light ground (#f4f6fb) the bare
+     key colors land at:
+
+         magnesium 1.26  ·  mint 1.56  ·  tangerine 2.06  ·  aqua 2.55
+
+     Four of seven below 3:1, which is the floor for a UI border,
+     never mind body text. In light mode the brand primary is
+     effectively invisible.
+
+     So hue and chroma carry identity and lightness is free: each
+     -fg is the same OKLCH hue, solved down in lightness until the
+     pair clears 4.5:1. Hue moves less than 0.3° in every case
+     (see design-system/derive-light.mjs), so a mint reads as mint.
+
+     In dark mode these ARE the key colors — nothing changes on
+     any page that ships today. Only the light theme overrides
+     them, which is why this is additive and not a repaint. The
+     alpha washes (--mint-10 &c.) deliberately stay built from the
+     bright hue: as a translucent BACKGROUND tint that is the
+     correct behaviour, and they are never a foreground. */
+  --mint-fg:       var(--mint);
+  --violet-fg:     var(--violet);
+  --tangerine-fg:  var(--tangerine);
+  --firetruck-fg:  var(--firetruck);
+  --aqua-fg:       var(--aqua);
+  --strawberry-fg: var(--strawberry);
+  --magnesium-fg:  var(--magnesium);
+
+  /* Legacy aliases — v1 rules keep resolving.
+     palette-check-ignore-start
+     The comments below name the v1 hex each alias replaced; that is a
+     record of the migration, not a use of the colour.  */
+  --teal:  var(--mint);        /* was #22D3EE · ΔH  */
+  --terra: var(--violet);      /* was #8B1A4A · TΔS */
+  --gold:  var(--tangerine);   /* was #FBBF24 · ΔG  */
+  /* palette-check-ignore-end */
+
+  /* ───────── ALPHA OVERLAYS ─────────
+     Borders, chip fills, hover washes. Named by key color and
+     percentage; the v1 teal / terra / gold spellings are kept
+     as aliases below. */
+  --mint-06:       rgba(69, 224, 168, 0.06);
+  --mint-08:       rgba(69, 224, 168, 0.08);
+  --mint-10:       rgba(69, 224, 168, 0.10);
+  --mint-15:       rgba(69, 224, 168, 0.15);
+  --mint-20:       rgba(69, 224, 168, 0.20);
+  --mint-30:       rgba(69, 224, 168, 0.30);
+
+  --violet-10:     rgba(139, 92, 246, 0.10);
+  --violet-12:     rgba(139, 92, 246, 0.12);
+  --violet-16:     rgba(139, 92, 246, 0.16);
+  --violet-20:     rgba(139, 92, 246, 0.20);
+  --violet-25:     rgba(139, 92, 246, 0.25);
+  --violet-35:     rgba(139, 92, 246, 0.35);
+  --violet-40:     rgba(139, 92, 246, 0.40);
+
+  --tangerine-06:  rgba(255, 147, 0, 0.06);
+  --tangerine-10:  rgba(255, 147, 0, 0.10);
+  --tangerine-12:  rgba(255, 147, 0, 0.12);
+  --tangerine-35:  rgba(255, 147, 0, 0.35);
+
+  --firetruck-10:  rgba(245, 35, 43, 0.10);
+  --firetruck-14:  rgba(245, 35, 43, 0.14);
+  --firetruck-32:  rgba(245, 35, 43, 0.32);
+  --firetruck-40:  rgba(245, 35, 43, 0.40);
+
+  --aqua-10:       rgba(0, 162, 255, 0.10);
+  --aqua-20:       rgba(0, 162, 255, 0.20);
+
+  --strawberry-12: rgba(255, 47, 146, 0.12);
+  --strawberry-30: rgba(255, 47, 146, 0.30);
+  --strawberry-35: rgba(255, 47, 146, 0.35);
+
+  /* v1 alpha spellings */
+  --teal-06:  var(--mint-06);
+  --teal-08:  var(--mint-08);
+  --teal-10:  var(--mint-10);
+  --teal-15:  var(--mint-15);
+  --teal-20:  var(--mint-20);
+  --teal-30:  var(--mint-30);
+  --terra-10: var(--violet-10);
+  --terra-12: var(--violet-12);
+  --terra-16: var(--violet-16);
+  --terra-20: var(--violet-20);
+  --terra-25: var(--violet-25);
+  --terra-35: var(--violet-35);
+  --terra-40: var(--violet-40);
+  --gold-06:  var(--tangerine-06);
+  --gold-10:  var(--tangerine-10);
+  --gold-12:  var(--tangerine-12);
+  --gold-35:  var(--tangerine-35);
+
+  /* ───────── KEYWORD ACCENTS ─────────
+     The spectrum-flow keywords cycle these. No yellow: warm
+     accents lean tangerine. */
+  --kw-entropy:  var(--violet);
+  --kw-statmech: var(--mint);
+  --kw-dg:       var(--tangerine);
+  --kw-ga:       #8EEFC9;   /* lighter mint      · genetic algorithm */
+  --kw-open:     #FFB84D;   /* lighter tangerine · open science      */
+  --kw-docking:  #A78BFA;   /* lighter violet    · docking           */
+  --kw-rescue:   #FFC773;   /* pale tangerine    · binding rescue    */
+
+  /* ───────── STATE ─────────
+     Reuses key hues; severity reads by brightness, never by
+     yellow. Magenta means caution, pure red means stop. */
+  --state-pass:      var(--mint);
+  --state-warn:      var(--strawberry);
+  --state-fail:      var(--firetruck);
+  --state-fail-text: #FF6B6B;   /* lifted for small labels   7.11:1 */
+
+  /* ───────── SERIES RAMP ─────────
+     Ordered by ENERGY along the binding coordinate, not by hue
+     or wavelength — position in a legend means something
+     thermodynamic, so a series reads as a reaction path.
+     Firetruck stays out: it is a scalar and a failure signal,
+     never a data class. Six is the ceiling. */
+  --series-1: var(--magnesium);   /* apo baseline               */
+  --series-2: var(--violet);      /* unbound · ΔS dominates     */
+  --series-3: var(--strawberry);  /* first pocket contact       */
+  --series-4: var(--aqua);        /* rigidification · ΔS_vib    */
+  --series-5: var(--mint);        /* contacts formed · ΔH       */
+  --series-6: var(--tangerine);   /* converged · ΔG             */
+
+  /* ───────── TEMPERATURE RAMP ─────────
+     Diverging cool→hot, matching the B-factor convention PyMOL
+     and Chimera use for the crystallographic temperature
+     factor — so it needs no legend for a crystallographer. The
+     equation's hues stay out of it, which keeps violet, mint
+     and tangerine meaning ΔS, ΔH and ΔG and nothing else. */
+  --t-cryo:     var(--aqua);        /*  77 K · cryo          */
+  --t-cold:     #7FD0FF;            /* 200 K · cold          */
+  --t-ambient:  var(--magnesium);   /* 298 K · ambient       */
+  --t-physio:   #FF7A5C;            /* 310 K · physiological */
+  --t-denature: var(--firetruck);   /* 350 K+ · denaturing   */
+  --t-ramp: linear-gradient(90deg,
+              var(--t-cryo)      0%,
+              var(--t-cold)     24%,
+              var(--t-ambient)  50%,
+              var(--t-physio)   76%,
+              var(--t-denature) 100%);
+
+  /* The ramp as FOREGROUND. Same rule as the key colours: anything
+     READ in a ramp colour (a temperature readout) takes the -fg,
+     never the bare stop, which stays a fill (--t-ramp, a slider
+     track). In dark mode they ARE the stops. The light theme
+     overrides all five with values derive-light.mjs solves at the
+     same target as the key colours, because the bare stops on the
+     light ground land at
+         cryo 2.55  ·  cold 1.57  ·  ambient 1.26  ·  physio 2.37  ·  denature 3.77 */
+  --t-cryo-fg:     var(--t-cryo);
+  --t-cold-fg:     var(--t-cold);
+  --t-ambient-fg:  var(--t-ambient);
+  --t-physio-fg:   var(--t-physio);
+  --t-denature-fg: var(--t-denature);
+
+  /* ───────── OUTLINE TIER ─────────
+     A second way to put an identity hue on a pale ground, for the
+     case the -fg tier cannot serve: display type and figure labels
+     where the hue ITSELF is the information and darkening it is a
+     loss. Mint relit for the light ground sheds 26% of its chroma, so
+     --mint-fg is a visibly different green from --mint; on a 48px stat
+     that difference is the brand. (No hex literals in this comment on
+     purpose — see the note on derive-light's self-test below.)
+
+     THE MECHANISM
+     Legibility of a glyph is set by the luminance step across its
+     edge, not by its interior. Wrap the glyph in a dark contour and
+     the edge the eye integrates becomes glyph→contour; no edge pixel
+     ever blends the bright hue into the page. The interior is then
+     free to carry the full-chroma identity colour.
+
+     WHAT THIS IS NOT
+     WCAG 2.x measures one (foreground, background) pair and has no
+     provision for stroked text, so this tier makes NO conformance
+     claim about the fill. The ratio it can honestly claim is
+     contour-vs-page, annotated in the light block below and asserted
+     by check-contrast.mjs. --*-fg stays the conformant token for
+     body text, and this tier is held to 12px and up like firetruck.
+
+     WHY THE CONTOUR IS NOT THE SAME HUE RELIT
+     That was tried first and it fails asymmetrically. Violet and
+     firetruck are already low-lightness, so there is no room beneath
+     them for a same-hue contour that is also meaningfully darker:
+     solved at 10:1 against the page the fill-to-contour step is 2.56
+     for violet and 2.66 for firetruck — under the 3:1 floor — while
+     mint reaches 6.50. A tier that works for the bright half of the
+     palette and not the dark half is not a tier. So the contour is
+     near-black carrying the key colour's HUE ANGLE at one shared
+     lightness: every outlined mark gets the same contour weight, and
+     a chart holding both mint and violet reads as one treatment
+     rather than seven.
+
+     Solved, never typed: design-system/derive-edge.mjs. Dark mode
+     gets width 0 and transparent contours, so identical markup is a
+     no-op there — on the ink the bare key colours already run 4.66:1
+     to 14.47:1 and a dark contour would eat the glyph. */
+  --edge-w: 0;
+  --mint-edge:       transparent;
+  --violet-edge:     transparent;
+  --tangerine-edge:  transparent;
+  --firetruck-edge:  transparent;
+  --aqua-edge:       transparent;
+  --strawberry-edge: transparent;
+  --magnesium-edge:  transparent;
+  --t-cryo-edge:     transparent;
+  --t-cold-edge:     transparent;
+  --t-ambient-edge:  transparent;
+  --t-physio-edge:   transparent;
+  --t-denature-edge: transparent;
+
+  /* ───────── GLOW ─────────
+     Elevation is colored glow and translucency, never a
+     neutral drop shadow. */
+  --glow-mint:      0 0 20px rgba(69, 224, 168, 0.25);
+  --glow-mint-soft: 0 0 18px rgba(69, 224, 168, 0.30);
+  --glow-mint-hard: 0 0 24px rgba(69, 224, 168, 0.50);
+  --glow-violet:    0 0 20px rgba(139, 92, 246, 0.40);
+  --glow-tangerine: 0 0 20px rgba(255, 147, 0, 0.25);
+  --glow-firetruck: 0 0 22px rgba(245, 35, 43, 0.16);
+  --glow-equation:  0 0 40px rgba(69, 224, 168, 0.35),
+                    0 0 60px rgba(255, 147, 0, 0.18);
+  --inset-sheen:    inset 0 1px 0 rgba(255, 255, 255, 0.04);
+
+  /* v1 glow spellings */
+  --glow-teal:        var(--glow-mint-soft);
+  --glow-teal-strong: var(--glow-mint-hard);
+  --glow-terra:       var(--glow-violet);
+  --glow-gold:        var(--glow-tangerine);
+
+  /* ───────── GRID ───────── violet graph paper on indigo */
+  --grid-line: rgba(139, 92, 246, 0.05);
+  --grid-step: 40px;
+
+  /* ───────── TYPE ─────────
+     Four roles, four families, every one self-hosted (WEBFONTS
+     above), so the page renders the same on every platform.
+
+       --font-mono       JetBrains Mono 100–800 — headings, stats,
+                         badges, eyebrows, uppercase labels, code
+                         and every number. Unchanged: mono headings
+                         are still the move that defines the brand.
+       --font-body       Manrope 200–800 (500 and 700 are the pair's
+                         weights) — prose only.
+       --font-display    Space Grotesk 300–700 (500 and 700) — large
+                         display setting: a hero line, a wordmark, a
+                         poster title. Opt-in; it does not replace
+                         mono on h1–h6.
+       --font-editorial  Instrument Serif italic 400 — an editorial
+                         accent: a pull quote, a single emphasised
+                         clause. Set it with font-style: italic. It
+                         is never a prose face; serif prose stays
+                         rejected.
+
+     SF Pro Display stays in the body stack as the first fallback
+     because it was the body face before Manrope; Apple's licence
+     does not allow serving it, so it is never @font-face'd. */
+  --font-display:   'Space Grotesk', 'Manrope', -apple-system,
+                    BlinkMacSystemFont, 'Helvetica Neue', sans-serif;
+  --font-body:      'Manrope', 'SF Pro Display', 'IBM Plex Sans',
+                    -apple-system, BlinkMacSystemFont, 'Helvetica Neue',
+                    sans-serif;
+  --font-mono:      'JetBrains Mono', 'Fira Code', 'Consolas', monospace;
+  --font-editorial: 'Instrument Serif', 'Iowan Old Style', Georgia, serif;
+
+  --fs-hero: 7rem;
+  --fs-h1:   3.5rem;
+  --fs-h2:   1.75rem;
+  --fs-h3:   1.125rem;
+  --fs-body: 1rem;
+  --fs-sm:   0.875rem;
+  --fs-xs:   0.75rem;
+  --fs-tag:  0.625rem;   /* 10px · eyebrows, badges, stat labels */
+  --fs-meta: 0.5rem;     /*  8px · entropy meter labels          */
+
+  --fw-300: 300;
+  --fw-400: 400;
+  --fw-500: 500;
+  --fw-600: 600;
+  --fw-700: 700;
+  /* Prose weight. Manrope's pair weights are 500 and 700; body text
+     sets 500, so it renders as the pairing was approved, and <strong>
+     steps up to 700. Every page's body rule reads this token. */
+  --fw-body: var(--fw-500);
+
+  --tracking-tight: -0.02em;
+  --tracking-flat:   0;
+  --tracking-wide:   0.08em;
+  --tracking-label:  0.15em;
+  --tracking-tag:    0.20em;
+  --tracking-meta:   0.30em;
+
+  --lh-tight: 1.05;
+  --lh-snug:  1.15;
+  --lh-body:  1.60;
+  --lh-code:  1.80;
+
+  /* ───────── SPACING ───────── 8-pt soft grid */
+  --sp-1:  0.25rem;
+  --sp-2:  0.5rem;
+  --sp-3:  0.75rem;
+  --sp-4:  1rem;
+  --sp-5:  1.25rem;
+  --sp-6:  1.5rem;
+  --sp-8:  2rem;
+  --sp-10: 2.5rem;
+  --sp-12: 3rem;
+  --sp-16: 4rem;
+  --sp-20: 5rem;
+  --sp-24: 6rem;
+
+  /* ───────── RADIUS ───────── */
+  --r-xs:   3px;      /* badges, chips     */
+  --r-sm:   6px;      /* small buttons     */
+  --r-md:   8px;      /* cards, default    */
+  --r-lg:   12px;     /* hero panels       */
+  --r-pill: 9999px;   /* meters, capsules  */
+
+  /* ───────── MOTION ───────── */
+  --ease-out:    cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-in-out: ease-in-out;
+  --dur-fast:     0.18s;
+  --dur-base:     0.25s;
+  --dur-slow:     0.7s;
+  --dur-breathe:  4s;
+  --dur-spectrum: 8.5s;
+}
+
+/* ───────── LIGHT THEME ─────────
+   The site ships a light toggle (theme.js sets data-theme pre-paint,
+   theme.css owns the toggle component). Only the surface and text
+   tokens move — the seven key colors are the system and do not
+   change with the theme, so a chart or an equation reads the same
+   in either mode. Alpha washes lift slightly because the same
+   opacity over a light ground reads weaker. */
+[data-theme="light"] {
+  --bg:       #f4f6fb;
+  --bg-panel: rgba(255, 255, 255, 0.88);
+  --bg-card:  #ffffff;
+  --bg-alt:   #eef2f8;
+
+  --fg:       #1e293b;
+  --fg-muted: #5a6478;
+
+  --grid-line: rgba(139, 92, 246, 0.06);
+
+  --mint-06: rgba(69, 224, 168, 0.08);
+  --mint-08: rgba(69, 224, 168, 0.10);
+  --mint-10: rgba(69, 224, 168, 0.14);
+  --mint-15: rgba(69, 224, 168, 0.22);
+  --mint-20: rgba(69, 224, 168, 0.28);
+  --mint-30: rgba(69, 224, 168, 0.38);
+
+  /* Failure text goes DARKER on a light ground, not lighter. #FF6B6B
+     is a lift for DARK mode (7.11:1 on the ink) and collapses to
+     2.57:1 on #f4f6fb — below AA. #BE123C is the value the drug pages
+     had already arrived at independently in their own light blocks,
+     promoted here so every page inherits it. */
+  --state-fail-text: #BE123C;   /* 5.81:1 on --bg */
+
+  /* Key colors, solved down in lightness for this ground. Same OKLCH
+     hue, chroma kept where sRGB had room for it; the ratio after each
+     is measured against --bg (#f4f6fb) and asserted by
+     design-system/check-contrast.mjs, so an edited hue cannot ship
+     with a stale number beside it. Regenerate with
+     `node design-system/derive-light.mjs --write`.
+
+     WHY 4.55 AND NOT 4.5
+     These seven are the readable variants of the identity hues — a
+     highlighted figure, a status label, an inline stat. Small coloured
+     text, which is the one place anti-aliasing actually bites: edge
+     pixels blend toward the ground, so a glyph sitting at exactly 4.5
+     renders part of itself below the bar.
+
+     Solved at 4.5 they were the thinnest read-values in the repo.
+     --firetruck-fg cleared AA by 0.00044, which is less than one 8-bit
+     step in ANY channel. A margin smaller than the distance to the
+     nearest representable colour is not a margin; it is wherever the
+     quantisation grid happened to land.
+
+     0.05 is HEADROOM, not a derived quantity. One 8-bit step is not a
+     single number — it depends on the colour and on which channel
+     moves. Measured on this ground, the largest single-channel step
+     across these seven runs from 0.031 (violet) to 0.056 (mint), so
+     0.05 exceeds a full step for six of them and not for mint. Calling
+     it "one quantisation step" would be tidier and false.
+
+     This is the same body target the catalog uses (AA_BODY_WITH_MARGIN
+     in design-system/emit.mjs); --fg, --fg-muted and --state-fail-text
+     above already clear it by +1.0 to +9.0 and are untouched. The bare
+     identity hues are NOT held to this: they are fills and chart
+     series, not text, and --*-fg is the token for anything read.
+
+     Do not edit the values by hand — they were transcribed by hand once
+     and nothing checked the transcription. Enforced by
+     derive-light.mjs --check in CI. The marker below records the target
+     these values were solved at, and moves in the same commit as them. */
+  /* fg-solve-target: 4.55 */
+  --mint-fg:       #00805B;   /* 4.58:1 · hue +0.05° · chroma  74% */
+  --violet-fg:     #8150E9;   /* 4.56:1 · hue +0.14° · chroma 100% */
+  --tangerine-fg:  #A75E00;   /* 4.58:1 · hue −0.24° · chroma  73% */
+  --firetruck-fg:  #E2001C;   /* 4.57:1 · hue +0.00° · chroma  98% */
+  --aqua-fg:       #0075BB;   /* 4.56:1 · hue +0.27° · chroma  79% */
+  --strawberry-fg: #DA0078;   /* 4.57:1 · hue −0.13° · chroma  95% */
+  /* Magnesium is near-achromatic (C ≈ 0.006), so its OKLCH hue angle
+     carries no perceptual meaning and the 5.56° shift the solver
+     reports is numerical noise, not a visible change of colour. */
+  --magnesium-fg:  #706F77;   /* 4.59:1 · chroma 100% */
+
+  /* Temperature ramp, solved by the same solver at the same marker.
+     Three stops alias key colours (cryo aqua, ambient magnesium,
+     denature firetruck), so their values equal those three -fg above.
+     They are declared anyway: derive-light discovers every --x-fg at
+     :root and fails on a light block that leaves one out. */
+  --t-cryo-fg:     #0075BB;   /* 4.56:1 · hue +0.27° · chroma  79% */
+  --t-cold-fg:     #2077A2;   /* 4.60:1 · hue +0.14° · chroma 100% */
+  --t-ambient-fg:  #706F77;   /* 4.59:1 · chroma 100% */
+  --t-physio-fg:   #C54529;   /* 4.56:1 · hue −0.16° · chroma 100% */
+  --t-denature-fg: #E2001C;   /* 4.57:1 · hue +0.00° · chroma  98% */
+
+  /* The contours, and the only block where the outline tier does
+     anything. One lightness for all twelve, each at its own key
+     colour's hue angle, chroma clamped to the sRGB gamut and never
+     above the hue's own. Two numbers are annotated per contour: the
+     ratio against --bg, which is the edge that defines the letterform
+     and the only ratio this tier claims, and the fill-to-contour
+     step, which is what keeps the bright interior reading as an
+     interior rather than smearing into the outline. Both are measured
+     against the live tokens, and the first is asserted by
+     check-contrast.mjs.
+
+     --edge-w is an em, not a px: a contour that does not scale with
+     the glyph is a different design at 12px and at 48px. The stroke
+     is centred on the glyph outline and `paint-order: stroke fill`
+     paints the fill back over its inner half, so the VISIBLE outer
+     contour is half this value.
+
+     Do not edit the values by hand. Regenerate with
+     `node design-system/derive-edge.mjs --write`; the marker below
+     records the lightness and chroma they were solved at and moves in
+     the same commit as them. */
+  /* edge-solve: L=0.25 C=0.05 */
+  --edge-w: 0.08em;
+  --mint-edge:       #03291B;   /* 14.53:1 on --bg · fill step 9.34 · hue 164.5° */
+  --violet-edge:     #231D37;   /* 14.91:1 on --bg · fill step 3.81 · hue 292.7° */
+  --tangerine-edge:  #321B05;   /* 15.00:1 on --bg · fill step 7.28 · hue 61.6° */
+  --firetruck-edge:  #361714;   /* 15.06:1 on --bg · fill step 4.00 · hue 26.5° */
+  --aqua-edge:       #092438;   /* 14.70:1 on --bg · fill step 5.76 · hue 245.4° */
+  --strawberry-edge: #341721;   /* 15.05:1 on --bg · fill step 4.71 · hue 358.4° */
+  --magnesium-edge:  #212127;   /* 14.81:1 on --bg · fill step 11.74 · neutral */
+  --t-cryo-edge:     #092438;   /* 14.70:1 on --bg · fill step 5.76 · hue 245.4° */
+  --t-cold-edge:     #032536;   /* 14.69:1 on --bg · fill step 9.36 · hue 235.4° */
+  --t-ambient-edge:  #212127;   /* 14.81:1 on --bg · fill step 11.74 · neutral */
+  --t-physio-edge:   #361811;   /* 14.99:1 on --bg · fill step 6.32 · hue 34.1° */
+  --t-denature-edge: #361714;   /* 15.06:1 on --bg · fill step 4.00 · hue 26.5° */
+}

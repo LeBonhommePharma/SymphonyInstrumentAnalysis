@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48">
+<title>Le Bonhomme Pharma</title>
+<rect width="48" height="48" rx="11" fill="#08091A"/>
+<g transform="translate(24 25.5) scale(0.84) translate(-24 -24)">
+<path fill="#E4E3F5" fill-rule="evenodd" d="M4 6Q4 3 7 5Q13 7.5 16.5 11.2Q24 15.2 31.5 11.2Q35 7.5 41 5Q44 3 44 6L43 21C49 39 33 43 24 43S-1 39 5 21ZM9 21Q18 21 20 28Q11 30 9 21ZM39 21Q30 21 28 28Q37 30 39 21Z"/>
+<path fill="#FF9300" stroke="#FF9300" stroke-width="0.9" stroke-linejoin="round" d="M20.6 30.6L24 34.4L27.4 30.6Z"/>
+</g>
+</svg>
