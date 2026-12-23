@@ -73,6 +73,16 @@
       hubTitle: "Symphony Instrument Analysis — see the Hertz of this device",
       hubBadge: "HTTPS · phone · 5G · silent · EN/FR",
       hubH1: "See what this device is playing",
+      hubH1a: "See what this device is",
+      hubH1b: "playing",
+      rulerEyebrow: "the ruler",
+      rulerTitle: "One piano key lands in sixteen places",
+      rulerBody:
+        "A piano rings extra high copies of every note. Slide along the ruler: the pattern never changes shape, it only moves. That is how Symphony folds sixteen wiggles back into one note.",
+      rulerNote: "No signal on this page. These are positions, never loudness.",
+      rulerKey: "key",
+      rulerHz: "first wiggle",
+      rulerCopies: "wiggles in range",
       hubLead:
         "The page stays quiet. It only draws the live sound of this device — speaker, room, or headphone leak. Soft auto-gain lifts quiet rooms. Tracks come from density clustering. No melody? It still draws the noise. It never fakes a tune.",
       hubCtaTutorial: "Open the 60-second live listen",
@@ -293,6 +303,16 @@
       hubTitle: "Symphony — analyse d’instruments : voir les hertz de cet appareil",
       hubBadge: "HTTPS · téléphone · 5G · silencieux · EN/FR",
       hubH1: "Voir ce que cet appareil est en train de jouer",
+      hubH1a: "Voir ce que cet appareil est en train de",
+      hubH1b: "jouer",
+      rulerEyebrow: "la règle",
+      rulerTitle: "Une touche de piano tombe à seize endroits",
+      rulerBody:
+        "Un piano ajoute des copies aiguës à chaque note. Glisse le long de la règle : le motif ne change jamais de forme, il se déplace. C’est comme ça que Symphony replie seize tremblements en une seule note.",
+      rulerNote: "Aucun signal sur cette page. Des positions, jamais un volume.",
+      rulerKey: "touche",
+      rulerHz: "premier tremblement",
+      rulerCopies: "tremblements dans la plage",
       hubLead:
         "La page reste silencieuse. Elle ne fait que dessiner le son live de cet appareil — haut-parleur, pièce ou fuite des écouteurs. Un gain doux relève les pièces calmes. Les pistes viennent du regroupement par densité. Pas de mélodie ? Elle dessine quand même le bruit. Elle n’invente jamais un air.",
       hubCtaTutorial: "Ouvrir l’écoute en direct (60 secondes)",

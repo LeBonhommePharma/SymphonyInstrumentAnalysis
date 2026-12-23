@@ -3,7 +3,7 @@
 
 web/keyboard.html is the SOURCE and the only hand-editable copy. This script
 is the build step that turns it into the published page, injecting the
-Pages-specific chrome (breadcrumb, canonical link) that only makes sense on
+Pages-specific chrome (masthead, footer, canonical link) that only makes sense on
 the public site.
 
 docs/piano/ is therefore BUILD OUTPUT and is not tracked in git. pages.yml
@@ -28,40 +28,23 @@ SRC_BPM = ROOT / "web" / "bpm_tracker.js"
 OUT = ROOT / "docs" / "piano"
 CANONICAL = "https://thebonhomme.com/SymphonyInstrumentAnalysis/piano/"
 
-CRUMB = """  <p class="pages-crumb">
-    <a href="../">Symphony</a>
-    ·
-    <a href="../tutorial/">Live listen</a>
-    ·
-    <a href="../how-to.html">ELI5</a>
-  </p>
+# The shared Symphony masthead and footer (docs/ds/bonhomme.css, docs/index.html).
+# Injected here because the links only resolve on the public site; the page
+# opened from web/ on a laptop has no siblings to link to.
+CRUMB = """  <header class="mast pages-crumb"><div class="frame">
+    <a class="brand" href="https://thebonhomme.com/"><img class="on-dark" src="ds/brand/bonhomme-mark.svg" width="52" height="39" alt=""><img class="on-light" src="ds/brand/bonhomme-mark-light.svg" width="52" height="39" alt="">Le Bonhomme Pharma</a>
+    <nav class="navlinks" aria-label="Symphony">
+      <a href="../">Symphony</a>
+      <a href="../tutorial/">Live listen</a>
+      <a href="./" aria-current="page">Piano</a>
+      <a href="../how-to.html">ELI5</a>
+    </nav>
+  </div></header>
 """
 
-# Structural breadcrumb: JetBrains Mono per the canonical spec, Mint (ΔH,
-# brand primary) on hover the way docs/flexaid.css paints links, and the
-# 12px floor cleared explicitly (0.78rem = 12.48px). This block ships into
-# the published page, so it is design-system surface like any other and is
-# covered by scripts/check_palette.py.
-CRUMB_CSS = """
-    .pages-crumb {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 8px;
-      margin: 0 0 10px;
-      font-family: var(--font-mono);
-      font-size: 0.78rem;
-      font-weight: 650;
-      letter-spacing: var(--tracking-label);
-      color: var(--muted);
-    }
-    .pages-crumb a {
-      color: var(--muted);
-      text-decoration: none;
-      border-radius: var(--r-xs);
-      transition: color var(--dt) var(--ease);
-    }
-    .pages-crumb a:hover,
-    .pages-crumb a:focus-visible { color: var(--mint); }
+FOOT = """  <footer class="foot"><div class="frame">
+    <p>Source : <a href="https://github.com/LeBonhommePharma/SymphonyInstrumentAnalysis">GitHub</a> · fait partie de la famille Le Bonhomme Pharma</p>
+  </div></footer>
 """
 
 HEAD_INJECT = f"""  <link rel="canonical" href="{CANONICAL}">
@@ -77,12 +60,14 @@ def stage() -> None:
                 f"and bpm_tracker.js are required (missing {src.name})"
             )
     html = SRC_HTML.read_text(encoding="utf-8")
-    if "</style>" not in html or "<body>" not in html:
+    if "</head>" not in html or "<body>\n" not in html or "  </main>\n" not in html:
         raise SystemExit("keyboard.html is missing expected markers")
     if "pages-crumb" not in html:
-        html = html.replace("</style>", CRUMB_CSS + "  </style>", 1)
         html = html.replace("</head>", HEAD_INJECT + "</head>", 1)
         html = html.replace("<body>\n", "<body>\n" + CRUMB, 1)
+        html = html.replace("  </main>\n", "  </main>\n" + FOOT, 1)
+    # web/ds is a link to docs/ds; the published page sits one level down from it.
+    html = html.replace('="ds/', '="../ds/')
     OUT.mkdir(parents=True, exist_ok=True)
     (OUT / "index.html").write_text(html, encoding="utf-8")
     (OUT / "dual_keyboard.js").write_text(SRC_JS.read_text(encoding="utf-8"), encoding="utf-8")

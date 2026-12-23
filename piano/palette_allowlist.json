@@ -14,30 +14,10 @@
     "cherry":     { "hex": "#F5232B", "carries": "T · temperature", "min_font_px": 12 },
     "aqua":       { "hex": "#00A2FF", "carries": "ΔS_vib · vibrational · tENCoM" },
     "strawberry": { "hex": "#FF2F92", "carries": "receptor · pocket · eyebrows" },
-    "magnesium":  { "hex": "#FFFFFF", "carries": "baseline · apo · reference" }
+    "magnesium":  { "hex": "#DCDCE4", "carries": "baseline · apo · reference" }
   },
-  "functional_exceptions": [
-    {
-      "name": "hit-ring",
-      "hex": "#b6ff55",
-      "why": "A scored hit. Already the one documented non-triad colour in docs/flexaid.css, so the three sibling Symphony routes and this page agree. Ring geometry only, never text."
-    },
-    {
-      "name": "chrome-play",
-      "hex": "#22C55E",
-      "why": "LP ui-styling play/active accent. Dark-scene --live / --replay-on only; light scenes mix it with #0F0F23 so text stays ≥4.5:1."
-    },
-    {
-      "name": "chrome-border",
-      "hex": "#312E81",
-      "why": "LP ui-styling hairline. Indigo chrome, not a pitch crayon."
-    },
-    {
-      "name": "chrome-focus",
-      "hex": "#4338CA",
-      "why": "LP ui-styling :focus-visible ring. Outline geometry, never body text."
-    }
-  ],
+  "functional_exceptions": [],
+  "$exceptions_note": "None. The lime hit ring, the play green, the indigo hairline and the indigo focus ring are gone: a scored hit is a Mint ring (--mint-fg, state-pass) with an ink gap, and every other chrome colour is a token from docs/ds/tokens.css.",
   "pitch_crayons": {
     "$comment": [
       "The instrument's safety encoding: macOS Crayons.clr, one hue per pitch class.",
@@ -74,6 +54,8 @@
   },
   "files_checked": [
     "web/keyboard.html",
+    "docs/index.html",
+    "docs/ds/bonhomme.css",
     "docs/piano/index.html",
     "scripts/stage_pages_piano.py"
   ]
