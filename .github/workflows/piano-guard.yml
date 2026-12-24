@@ -69,6 +69,10 @@ jobs:
             echo "::error title=staging did not inject site chrome::docs/piano/index.html has no breadcrumb, so the Pages-specific transform did not run."
             missing=1
           fi
+          if grep -n 'samples/' docs/piano/index.html; then
+            echo "::error title=staging kept a recording the site does not have::docs/piano/index.html names a file under samples/, which is gitignored and never published."
+            missing=1
+          fi
           [ "$missing" = 0 ] || exit 1
           echo "staging produced the full published page."
 

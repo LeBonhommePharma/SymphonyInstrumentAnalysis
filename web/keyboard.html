@@ -544,6 +544,8 @@
   const TUNE_WINDOW_S = 2.2;
   const BLACK = { 1: true, 3: true, 6: true, 8: true, 10: true };
 
+  // A local recording, gitignored. The public page never has it, so
+  // scripts/stage_pages_piano.py empties this and replay uses the demo.
   const SAMPLE_URL = "samples/final_song.wav";
   const MIXED_LO_HZ = 27.5;
   const MIXED_HI_HZ = 5000;
@@ -3103,6 +3105,7 @@
       try {
         let arr = waveBuf;
         if (!arr) {
+          if (!SAMPLE_URL) throw new Error("no recording here");
           const res = await fetch(SAMPLE_URL);
           if (!res.ok) throw new Error("missing wav");
           arr = await res.arrayBuffer();

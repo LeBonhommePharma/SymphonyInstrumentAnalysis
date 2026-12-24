@@ -51,6 +51,12 @@ HEAD_INJECT = f"""  <link rel="canonical" href="{CANONICAL}">
   <meta name="description" content="Pick US ANSI or Canadian French CSA. One board remaps instantly. Ten fingers; extras only if well clustered.">
 """
 
+# web/samples/*.wav is gitignored, so the public site never has the recording
+# this line names. Left in, every visitor who pressed Rejouer asked for a file
+# that is not there, and the site's daily link check failed on it.
+SAMPLE_LINE = 'const SAMPLE_URL = "samples/final_song.wav";'
+SAMPLE_NONE = 'const SAMPLE_URL = "";'
+
 
 def stage() -> None:
     for src in (SRC_HTML, SRC_JS, SRC_DSP, SRC_NOW, SRC_BPM):
@@ -66,6 +72,9 @@ def stage() -> None:
         html = html.replace("</head>", HEAD_INJECT + "</head>", 1)
         html = html.replace("<body>\n", "<body>\n" + CRUMB, 1)
         html = html.replace("  </main>\n", "  </main>\n" + FOOT, 1)
+    if html.count(SAMPLE_LINE) != 1:
+        raise SystemExit("keyboard.html must set SAMPLE_URL exactly once, as SAMPLE_LINE spells it")
+    html = html.replace(SAMPLE_LINE, SAMPLE_NONE)
     # web/ds is a link to docs/ds; the published page sits one level down from it.
     html = html.replace('="ds/', '="../ds/')
     OUT.mkdir(parents=True, exist_ok=True)
