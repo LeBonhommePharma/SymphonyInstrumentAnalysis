@@ -67,7 +67,7 @@ kbd { display: none; padding: 5px 8px; border: 1px solid color-mix(in srgb, var(
 }
 .console > *, .result > * { flex: none; }
 .path { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
-.stone { position: relative; width: 42px; height: 42px; padding: 0; border: 0; border-radius: 50%; background: transparent; color: var(--prose); font: var(--fw-600) var(--fs-sm)/42px var(--font-mono); }
+.stone { position: relative; isolation: isolate; width: 42px; height: 42px; padding: 0; border: 0; border-radius: 50%; background: transparent; color: var(--prose); font: var(--fw-600) var(--fs-sm)/42px var(--font-mono); }
 .stone.new { margin-left: 14px; }
 .stone svg { position: absolute; inset: 0; width: 100%; height: 100%; transform: rotate(-90deg); fill: none; }
 .stone circle { stroke: color-mix(in srgb, var(--fg-muted) 55%, transparent); stroke-width: 2; }
@@ -101,6 +101,7 @@ kbd { display: none; padding: 5px 8px; border: 1px solid color-mix(in srgb, var(
 .reads .bits dd { color: var(--violet-fg); }
 .result .actions { justify-content: center; margin-top: 4px; }
 .result .go { font-size: var(--fs-sm); min-height: 56px; padding-inline: 26px; }
+#more { padding: 0 8px; border: 0; background: none; }
 .mix { margin: 0; padding: 0; list-style: none; display: grid; gap: 4px; color: var(--prose); font-size: var(--fs-sm); line-height: 1.5; max-width: 60ch; }
 .mix button { margin-left: 8px; min-height: 36px; }
 

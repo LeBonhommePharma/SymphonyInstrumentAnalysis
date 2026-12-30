@@ -303,7 +303,7 @@
         li.append(button(t("playDoLag", { ms: Math.abs(ms) }), function () { S.lag += read.mean; kept.lag = S.lag; keep(); coach(t("playSayLag", { ms: Math.round(S.lag * 1000) })); li.remove(); })); $("mix").append(li);
       }
     }
-    read.mix.slice(0, 3).forEach(function (m) { $("mix").append(html("li", "", t(m.n === 1 ? "playMix1" : "playMix", { played: laneName(m.played), wanted: laneName(m.wanted), n: m.n }))); });
+    read.mix.slice(0, 2).forEach(function (m) { $("mix").append(html("li", "", t(m.n === 1 ? "playMix1" : "playMix", { played: laneName(m.played), wanted: laneName(m.wanted), n: m.n }))); });
     drawSheet(read); if (read.slots) { drawHist(read); drawTrend(g); }
     if (document.activeElement === document.body || $("stop").contains(document.activeElement)) $("readT").focus({ preventScroll: true });
   }
