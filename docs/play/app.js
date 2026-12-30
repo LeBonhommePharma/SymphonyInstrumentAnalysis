@@ -71,6 +71,8 @@
     if (o && o.performanceTime > 0 && o.contextTime > 0) return o.contextTime + (ms - o.performanceTime) / 1000;
     return c.currentTime - (c.outputLatency || c.baseLatency || 0) + (ms - performance.now()) / 1000;
   }
+  /** How long a key takes to reach the ear, as the browser measures it, kept fresh while the page is open. */
+  setInterval(function () { var c = sound && sound.ctx, d = c && ((c.baseLatency || 0) + (c.outputLatency || 0)); $("trail").textContent = d ? Math.round(1000 * d) + " ms" : "—"; }, 1000);
   function frameOf(sec) { return Math.round(sec * (sound ? sound.ctx.sampleRate : 48000)); }
 
   /* ───────── Names ───────── */
@@ -307,6 +309,7 @@
     }
     if (S.base.id === "file") delete kept.songs.file;
     keep(); paintPath(); reads(); lights(); showReading(read, g);
+    if (read && $("reading").scrollIntoView) $("reading").scrollIntoView({ behavior: "smooth" }); // the road comes back by itself on the next start
   }
 
   /* ───────── The reading ───────── */
@@ -393,7 +396,7 @@
     var el = $("trend"), b = size(el, 600, 190), runs = g.runs.filter(function (r) { return typeof r.bits === "number"; }).slice(-12), base = b.h - 26, L = 30, out = [];
     function y(v) { return base - v / 4 * (base - 14); }
     [0, 2, 4].forEach(function (v) { out.push(svg("line", { x1: L, x2: b.w, y1: y(v), y2: y(v), class: v ? "v-beat" : "v-bar" }), svg("text", { x: 0, y: y(v) + 4, class: "w-axis" }, String(v))); });
-    if (runs.length < 2) out.push(svg("text", { x: b.w / 2, y: b.h / 2, class: "w-axis mid" }, t("playTrendFew")));
+    if (runs.length < 2) out.push(svg("text", { x: b.w / 2, y: y(1) + 4, class: "w-axis mid" }, t("playTrendFew")));
     var x = function (i) { return L + 12 + (runs.length < 2 ? 0 : i / (runs.length - 1) * (b.w - L - 70)); };
     if (runs.length > 1) out.push(svg("path", { d: runs.map(function (r, i) { return (i ? "L" : "M") + x(i).toFixed(1) + " " + y(r.bits).toFixed(1); }).join(""), class: "w-line" }));
     runs.forEach(function (r, i) { out.push(svg("circle", { cx: x(i), cy: y(r.bits), r: 5, class: "w-pt" }), svg("text", { x: x(i), y: b.h - 6, class: "w-axis mid" }, pct(r.speed))); });
