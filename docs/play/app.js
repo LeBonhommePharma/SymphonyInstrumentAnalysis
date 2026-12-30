@@ -42,16 +42,28 @@
   var mpk = new M.Mpk(kept.mpk);
 
   /* ───────── Sound ───────── */
-  var sound = null, waking = null;
+  var sound = null, waking = null, early = [], hearing = null;
   function wake() {
-    if (sound) { if (sound.ctx.state === "suspended") sound.ctx.resume(); return Promise.resolve(sound); }
+    if (sound) { if (sound.ctx.state !== "running") sound.ctx.resume(); return Promise.resolve(sound); }
     if (!waking) waking = PLAY_SOUND.open().then(function (s) {
       sound = s; if (!s) { coach(t("playNoSound")); return null; }
-      s.send({ c: "level", mine: S.mine, under: S.under }); return s;
-    }, function () { waking = null; coach(t("playNoSound")); return null; });
+      s.send({ c: "level", mine: S.mine, under: S.under }); early.forEach(s.send); early = []; return s;
+    }, function () { waking = null; early = []; coach(t("playNoSound")); return null; });
     return waking;
   }
-  function send(m) { if (sound) sound.send(m); }
+  /** Browsers keep a page silent until it is clicked, and a pad on the MPK is no click. Say so, then go on. */
+  function audible() {
+    return hearing || (hearing = wake().then(function (s) {
+      if (!s || s.ctx.state === "running") { hearing = null; return s; }
+      return new Promise(function (ok) {
+        var ask = setTimeout(function () { coach(t("playSayClick")); }, 300);
+        function go() { if (s.ctx.state !== "running") return; clearTimeout(ask); s.ctx.removeEventListener("statechange", go); hearing = null; ok(s); }
+        s.ctx.addEventListener("statechange", go); go();
+      });
+    }));
+  }
+  ["pointerdown", "keydown"].forEach(function (n) { window.addEventListener(n, function () { if (sound && sound.ctx.state !== "running") sound.ctx.resume(); }, true); });
+  function send(m) { if (sound) sound.send(m); else if (waking) early.push(m); }
   /** The second of audio in your ears at a moment of the page's clock (ms). */
   function heardAt(ms) {
     if (!sound) return ms / 1000;
@@ -234,8 +246,9 @@
   /* ───────── Starting, running, ending ───────── */
   function start() {
     stop(true); $("reading").hidden = true;
+    var box = road.parentNode; if (box.scrollIntoView) box.scrollIntoView({ block: "nearest" }); // started from a pad, the page may be anywhere
     var token = S.starting = {};
-    return wake().then(function () {
+    return audible().then(function () {
       if (S.starting !== token) return;
       S.starting = null;
       var s = S.song, spb = 60 / (s.bpm * S.speed), r = { mode: S.mode, spb: spb, pos: -0.25, last: performance.now() };
@@ -391,6 +404,7 @@
   /* ───────── What a hand does, whatever it came from ───────── */
   var pedal = false, ringing = {};
   function down(l, v, ms, n, id) {
+    if (!sound || sound.ctx.state !== "running") audible().then(function (s) { if (s && !S.run && !S.starting) idle(); });
     if (l < 100) { held[l] = (held[l] || 0) + 1; ringing[id] = l; send({ c: "on", n: n, v: v, voice: S.song.voice, id: id }); }
     else { held[l] = 1; send({ c: "drum", p: l - 100, v: v }); setTimeout(function () { delete held[l]; lights(); }, 130); }
     judge(l, ms); lights();
@@ -486,15 +500,15 @@
   var touches = {};
   road.addEventListener("pointerdown", function (e) {
     var l = e.target.getAttribute && e.target.getAttribute("data-l"); if (l === null || l === undefined) return;
-    e.preventDefault(); wake(); l = +l; touches[e.pointerId] = l; down(l, 0.75, e.timeStamp, low() + l, "p" + e.pointerId);
+    e.preventDefault(); l = +l; touches[e.pointerId] = l; down(l, 0.75, e.timeStamp, low() + l, "p" + e.pointerId);
   });
   ["pointerup", "pointercancel"].forEach(function (n) { window.addEventListener(n, function (e) { if (e.pointerId in touches) { delete touches[e.pointerId]; up("p" + e.pointerId); } }); });
   var ROW = ["KeyA", "KeyW", "KeyS", "KeyE", "KeyD", "KeyF", "KeyT", "KeyG", "KeyY", "KeyH", "KeyU", "KeyJ", "KeyK"];
   window.addEventListener("keydown", function (e) {
     if (e.ctrlKey || e.metaKey || e.altKey || e.repeat || /^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)) return;
     var k = ROW.indexOf(e.code), p = /^Digit([1-4])$/.exec(e.code);
-    if (k >= 0) { wake(); k += e.shiftKey ? 0 : 12; down(k, 0.75, e.timeStamp, low() + k, "c" + e.code); }
-    else if (p) { wake(); down(99 + +p[1], 0.8, e.timeStamp); }
+    if (k >= 0) { k += e.shiftKey ? 0 : 12; down(k, 0.75, e.timeStamp, low() + k, "c" + e.code); }
+    else if (p) { down(99 + +p[1], 0.8, e.timeStamp); }
     else if (e.code === "Space" && e.target.tagName !== "BUTTON" && e.target.tagName !== "A") { e.preventDefault(); toggle(); }
     else if (e.code === "Escape") stop();
   });

@@ -124,7 +124,7 @@
       node.onaudioprocess = ev => { b.frame = Math.round((ev.playbackTime || ctx.currentTime) * ctx.sampleRate); b.process(ev.outputBuffer.getChannelData(0), ev.outputBuffer.getChannelData(1), 512); };
       node.connect(ctx.destination); ctx.keep = node; send = m => b.cmd(m);
     }
-    if (ctx.state === "suspended") await ctx.resume();
+    ctx.resume(); // not awaited: before the first click on the page it would wait for ever
     return { ctx, send };
   }
 

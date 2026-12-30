@@ -40,6 +40,7 @@ I18N.extend({
     playSayCount: "Get ready: {n}", playSayOctave: "The octave buttons moved your keys. The page followed: your first key is now {name}.",
     playSayMachine: "That was a machine's timing. Is the arpeggiator or Note Repeat on?", playSayStranger: "That pad is new to me. Use Teach my pads, further down.",
     playSayTaught: "Pad {n} of 8.", playSayTaughtAll: "Got all eight pads.", playSayTeach: "Hit the eight pads once each, from pad 1 to pad 8.", playSayFirst: "Press the first key on the left of your MPK.", playSayFirstOk: "Your first key is {name}.",
+    playSayClick: "Click the page once. Browsers keep a page silent until you do.",
     playSayPaused: "Stopped, because you left the page.", playSayLag: "Taken off. {ms} ms of delay now comes out of every hit.",
     playClose: "on it", playEarly: "early", playLate: "late", playFound: "yes", playNot: "{played}, not {wanted}", playExtra: "nothing here", playMiss: "missed",
 
@@ -108,6 +109,7 @@ I18N.extend({
     playSayCount: "Prépare-toi : {n}", playSayOctave: "Les boutons d’octave ont déplacé tes touches. La page a suivi : ta première touche est maintenant {name}.",
     playSayMachine: "Ça, c’était une machine. L’arpégiateur ou Note Repeat est allumé ?", playSayStranger: "Je ne connais pas ce pad. Utilise Montrer mes pads, plus bas.",
     playSayTaught: "Pad {n} sur 8.", playSayTaughtAll: "Les huit pads sont appris.", playSayTeach: "Frappe les huit pads une fois chacun, du pad 1 au pad 8.", playSayFirst: "Appuie sur la première touche à gauche de ton MPK.", playSayFirstOk: "Ta première touche est {name}.",
+    playSayClick: "Clique une fois sur la page. Les navigateurs la gardent muette jusque-là.",
     playSayPaused: "Arrêté, parce que tu as quitté la page.", playSayLag: "C’est retiré. {ms} ms de délai sortent maintenant de chaque frappe.",
     playClose: "dedans", playEarly: "en avance", playLate: "en retard", playFound: "oui", playNot: "{played}, pas {wanted}", playExtra: "rien ici", playMiss: "manquée",
 

@@ -65,7 +65,7 @@ figure .sig { margin-left: auto; width: 40px; height: 30px; }
 .road { border: 1px solid var(--rule); border-radius: var(--r-lg); background: var(--ground); overflow: hidden; }
 .road figcaption { padding: 0 16px; border-bottom: 1px solid var(--rule); }
 .coach { font: var(--fw-600) 1rem/1.35 var(--font-body); color: var(--fg); }
-#road { display: block; width: 100%; height: clamp(430px, 58vh, 620px); touch-action: none; user-select: none; -webkit-user-select: none; }
+#road { display: block; width: 100%; height: clamp(360px, calc(100vh - 430px), 620px); touch-action: none; user-select: none; -webkit-user-select: none; }
 
 /* The road: SVG classes, every colour a token. */
 .v-beat { stroke: var(--rule); stroke-width: 1; }
