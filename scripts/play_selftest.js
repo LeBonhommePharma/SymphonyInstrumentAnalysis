@@ -191,6 +191,28 @@ group("the sound");
   is("stop empties the band", (() => { const { b } = run([{ list: [{ c: "drum", p: 0, v: 1, at: 9e6 }] }, { c: "clear" }], 0.1); return b.queue.length === 0; })());
 }
 
+/* ───────── the stage ───────── */
+group("the stage");
+{
+  // A canvas that remembers what it was asked to draw. The pictures are looked at by people; this checks what must hold in all of them.
+  const calls = [], paper = () => { const g = new Proxy({}, { get: (o, k) => k in o ? o[k] : k === "measureText" ? () => ({ width: 40 }) : /^create/.test(k) ? () => ({ addColorStop(at, c) { if (!(at >= 0 && at <= 1) || /NaN/.test(c)) calls.push(["bad stop", at, c]); } }) : (...a) => { if (a.some(x => typeof x === "number" && !Number.isFinite(x))) calls.push(["not a number", k, a]); if (k === "fillText") calls.push(["text", a[0]]); }, set: (o, k, v) => { if (/NaN|undefined/.test(String(v))) calls.push(["bad ink", k, v]); o[k] = v; return true; } }); return { width: 0, height: 0, getContext: () => g }; };
+  const CR = JSON.parse(fs.readFileSync(path.join(ROOT, "piano", "palette_allowlist.json"), "utf8")).pitch_crayons, crayons = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"].map(k => CR[k].rgb);
+  const { Stage, lift, luma } = require(path.join(PLAY, "stage.js")), ink = { ground: [8, 9, 26], fg: [228, 227, 245], muted: [141, 140, 176], mint: [69, 224, 168], violet: [139, 92, 246], fail: [255, 107, 107], pad: [220, 220, 228] };
+  [[390, 700], [744, 752], [1440, 840], [2400, 900], [844, 390]].forEach(([w, h]) => [{ keys: true, pads: false }, { keys: false, pads: true }, { keys: true, pads: true }].forEach(what => {
+    const st = new Stage(paper(), paper, { ink, crayons }), L = st.layout(w, h, 2, what, 96), lanes = [...(what.keys ? Array(25).keys() : []), ...(what.pads ? [100, 101, 102, 103] : [])], where = w + "x" + h + JSON.stringify(what);
+    is(where + " a finger on a lane plays that lane", lanes.every(l => { const b = st.lane(l); return st.at(b.x + b.w / 2, L.y + L.kh * (b.black ? 0.3 : 0.8)) === l; }));
+    is(where + " the road leaves the keys on the lane it came from", lanes.every(l => { const b = st.lane(l); return Math.abs(st.xAt(b.x, st.far(0)) - b.x) < 1e-9; }) && Math.abs(st.yAt(st.far(0)) - L.y) < 1e-9);
+    is(where + " a later note is further up", [0.1, 0.4, 0.8, 1].every((u, i, a) => st.yAt(st.far(u)) < (i ? st.yAt(st.far(a[i - 1])) : L.y)) && Math.abs(st.yAt(st.far(1)) - L.top) < 1e-6);
+    is(where + " everything fits", lanes.every(l => { const b = st.lane(l); return b.x >= -0.5 && b.x + b.w <= w + 0.5; }) && L.kh < h * 0.4, [L.x, L.wide, L.kh]);
+    const s = P.SONGS.find(x => x.hasKeys === what.keys && x.hasPads === what.pads); calls.length = 0;
+    for (let pos = -4; pos < s.length + 1; pos += 0.37) st.draw({ pos, beats: s.beats, length: s.length, span: 5, bar: i => i + 1, say: l => "n" + l, hint: () => "A", heat: 2, now: 1000, count: pos < 0 ? "3" : "", beat: 0.4, dim: 0.5, word: { lane: lanes[0], text: "yes", ok: true, at: 800 }, sparks: [{ lane: lanes[1], at: 900, ok: true }], lit: { [lanes[2]]: 1 }, held: { [lanes[3]]: 1 },
+      notes: s.notes.map((n, i) => ({ lane: P.lane(n), t: n.t, d: n.k === undefined ? 0 : n.d, name: "C", finger: "1", state: n.t < pos ? ["hit", "missed"][i % 2] : "" })) });
+    same(where + " no frame draws with a broken number", calls.filter(c => c[0] !== "text").slice(0, 3), []); is(where + " and it writes the names", calls.some(c => c[0] === "text" && c[1] === "3"));
+  }));
+  is("lifting a crayon keeps its hue and makes it readable", crayons.every(c => { const l = lift(c, ink.fg, 0.3), top = a => a.indexOf(Math.max(...a)); return luma(l) >= 0.3 && (luma(c) < 0.3 || l === c || luma(l) === luma(c)) && top(l) === top(c); }));
+  is("no colour is born in stage.js", !/#[0-9a-f]{6}\b|rgba?\(\s*\d+\s*,\s*[1-9]/i.test(fs.readFileSync(path.join(PLAY, "stage.js"), "utf8")));
+}
+
 /* ───────── the words and the page ───────── */
 group("the words and the page");
 {
@@ -204,7 +226,7 @@ group("the words and the page");
   P.SONGS.forEach(s => is(s.id + " has a name and a tip", en["playSong_" + s.id] && en["playTip_" + s.id]));
   const pin = JSON.parse(fs.readFileSync(path.join(ROOT, "piano", "palette_allowlist.json"), "utf8")).pitch_crayons, mine = JSON.parse(/var CRAYONS = (\[\[.*?\]\]);/.exec(app)[1]);
   same("the twelve crayons are Piano-crayon's", mine, ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"].map(k => pin[k].rgb));
-  ["midi.js", "score.js", "sound.js", "app.js", "words.js", "play.css"].forEach(f => is("the page loads " + f, html.includes('"' + f + '"') && fs.existsSync(path.join(PLAY, f))));
+  ["midi.js", "score.js", "sound.js", "stage.js", "app.js", "words.js", "play.css", "keys.webp", "pads.webp"].forEach(f => is("the page loads " + f, html.includes('"' + f + '"') && fs.existsSync(path.join(PLAY, f))));
   is("nothing is fetched from anywhere else", ![html, app, fs.readFileSync(path.join(PLAY, "sound.js"), "utf8")].some(s => /fetch\(|XMLHttpRequest|sendBeacon|<script[^>]+https?:/.test(s)));
 }
 
