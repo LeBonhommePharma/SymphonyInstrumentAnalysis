@@ -63,8 +63,8 @@ I18N.extend({
     playMapAlt: "The MPK mini from the front: stick, eight pads and eight knobs along the back, 25 keys along the front. Five notes in crayon colours fall onto the five keys under the right hand",
     playMap1T: "Stick", playMapStick: "bend and wobble", playMap2T: "Front pads", playMapFront: "kick · snare · hat · open hat", playMap3T: "Back pads", playMapBack: "back · next · do it · start", playMap4T: "Knobs 1 to 4", playMapKnobs: "speed · you · band · tone", playMap5T: "Middle C", playMapHome: "your right thumb",
     playSetT: "If something doesn't answer", playSet1: "The keys sound an octave off", playSet1B: "Set my first key", playSet2: "The pads do nothing", playSet2B: "Teach my pads", playSet3: "Hits always read late", playSet3B: "Reset the delay",
-    playSet4: "The sound trails your fingers. Bluetooth does that; the Mac’s own speakers or a cable don’t",
-    playSet3Say: "The delay is back to 0 ms.", playSetNote: "No MPK here? A to ; on a computer keyboard are the keys from the middle C, shift goes one octave down, 1 to 4 are the pads and space starts.",
+    playSet4: "The sound trails your fingers: Bluetooth does that, a cable doesn’t",
+    playSet3Say: "The delay is back to 0 ms.", playSetNote: "No MPK here? A to K on a computer keyboard are the keys from the middle C, shift goes one octave down, 1 to 4 are the pads and space starts.",
     playSetPrivacy: "What you play stays in this browser. Nothing is recorded or sent.",
 
     playFileEyebrow: "your own music", playFileT: "Learn any tune you have as a MIDI file", playFileB: "The page puts one part under your hands, folds it onto 25 keys and plays the rest. A riff saved from a music program works too.",
@@ -133,7 +133,7 @@ I18N.extend({
     playMapAlt: "Le MPK mini vu de face : manette, huit pads et huit boutons au fond, 25 touches devant. Cinq notes aux couleurs des crayons tombent sur les cinq touches sous la main droite",
     playMap1T: "Manette", playMapStick: "plier et trembler", playMap2T: "Pads de devant", playMapFront: "kick · caisse · hat · hat ouvert", playMap3T: "Pads du fond", playMapBack: "avant · après · vas-y · jouer", playMap4T: "Boutons 1 à 4", playMapKnobs: "vitesse · toi · groupe · timbre", playMap5T: "Do du milieu", playMapHome: "ton pouce droit",
     playSetT: "Si quelque chose ne répond pas", playSet1: "Les touches sonnent une octave à côté", playSet1B: "Montrer ma première touche", playSet2: "Les pads ne font rien", playSet2B: "Montrer mes pads", playSet3: "Les frappes sont toujours en retard", playSet3B: "Remettre le délai à zéro",
-    playSet4: "Le son traîne derrière tes doigts. Le Bluetooth fait ça; les haut-parleurs du Mac ou un câble, non",
+    playSet4: "Le son traîne derrière tes doigts : c’est le Bluetooth, un câble ne fait pas ça",
     playSet3Say: "Le délai est revenu à 0 ms.", playSetNote: "Pas de MPK ? Sur un clavier d’ordinateur, la rangée du milieu donne les touches depuis le do du milieu, majuscule descend d’une octave, 1 à 4 sont les pads et la barre d’espace lance.",
     playSetPrivacy: "Ce que tu joues reste dans ce navigateur. Rien n’est enregistré ni envoyé.",
 

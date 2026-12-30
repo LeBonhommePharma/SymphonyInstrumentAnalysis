@@ -147,7 +147,7 @@ figure .sig { margin-left: auto; width: 40px; height: 30px; }
 .keyed b { display: block; color: var(--fg); }
 .fix h3 { padding-bottom: 12px; }
 .fix dl > div { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px 18px; padding-block: 10px; border-top: 1px solid var(--rule); }
-.fix dt { color: var(--prose); }
+.fix dt { flex: 1 1 0; min-width: 11em; color: var(--prose); }
 .fix output { min-height: 46px; display: inline-flex; align-items: center; font: var(--fw-600) 1.125rem/1 var(--font-mono); font-variant-numeric: tabular-nums; }
 .fixsay { min-height: 1.6em; margin-top: 10px; font-weight: var(--fw-700); }
 .small { margin-top: 10px; font-size: var(--fs-sm); line-height: 1.6; color: var(--fg-muted); max-width: 52ch; }
