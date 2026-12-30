@@ -37,6 +37,7 @@ CRUMB = """  <header class="mast pages-crumb"><div class="frame">
       <a href="../">Symphony</a>
       <a href="../tutorial/">Live listen</a>
       <a href="./" aria-current="page">Piano</a>
+      <a href="../play/">Play</a>
       <a href="../how-to.html">ELI5</a>
     </nav>
   </div></header>

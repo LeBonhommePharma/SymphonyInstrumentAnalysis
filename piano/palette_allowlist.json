@@ -57,6 +57,7 @@
     "docs/index.html",
     "docs/ds/bonhomme.css",
     "docs/piano/index.html",
+    "docs/play/play.css",
     "scripts/stage_pages_piano.py"
   ]
 }

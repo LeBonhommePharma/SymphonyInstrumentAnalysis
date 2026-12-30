@@ -26,6 +26,7 @@
 
       navLive: "Live listen",
       navPiano: "Piano",
+      navPlay: "Play",
       navHow: "How it works",
       pillSilent: "Silent",
       pillLive: "Live",
@@ -256,6 +257,7 @@
 
       navLive: "Écoute live",
       navPiano: "Piano",
+      navPlay: "Jouer",
       navHow: "Comment ça marche",
       pillSilent: "Silencieux",
       pillLive: "Live",
@@ -517,6 +519,10 @@
       const key = el.getAttribute("data-i18n-alt");
       if (key) el.setAttribute("alt", t(key));
     });
+    document.querySelectorAll("[data-i18n-label]").forEach(function (el) {
+      const key = el.getAttribute("data-i18n-label");
+      if (key) el.setAttribute("aria-label", t(key));
+    });
     document.querySelectorAll("[data-i18n-title]").forEach(function (el) {
       const key = el.getAttribute("data-i18n-title");
       if (key) {
@@ -527,6 +533,14 @@
     document.querySelectorAll("[data-lang-switch]").forEach(function (el) {
       el.setAttribute("aria-pressed", el.getAttribute("data-lang-switch") === current ? "true" : "false");
     });
+  }
+
+  /** A page with its own vocabulary adds it here: {en: {...}, fr: {...}}. */
+  function extend(packs) {
+    Object.keys(packs).forEach(function (lang) {
+      if (STRINGS[lang]) Object.assign(STRINGS[lang], packs[lang]);
+    });
+    if (document.readyState !== "loading") applyDom();
   }
 
   function setLang(lang) {
@@ -569,6 +583,7 @@
       return current;
     },
     setLang: setLang,
+    extend: extend,
     applyDom: applyDom,
     wireLangSwitch: wireLangSwitch,
     detectLang: detectLang,

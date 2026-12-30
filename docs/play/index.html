@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark" data-scheme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title data-i18n-title="playTitleTag">Play-along: learn the MPK mini | Symphony Instrument Analysis</title>
+  <meta name="description" content="Plug in an AKAI MPK mini and learn to play it: eleven tunes and grooves fall onto your 25 keys, the page waits for you or keeps time, then shows where your hits landed. English and French.">
+  <meta name="theme-color" content="#08091A">
+  <link rel="canonical" href="https://thebonhomme.com/SymphonyInstrumentAnalysis/play/">
+  <link rel="alternate" hreflang="en" href="https://thebonhomme.com/SymphonyInstrumentAnalysis/play/?lang=en">
+  <link rel="alternate" hreflang="fr" href="https://thebonhomme.com/SymphonyInstrumentAnalysis/play/?lang=fr">
+  <meta property="og:title" content="Play-along: learn the MPK mini">
+  <meta property="og:description" content="Falling notes in crayon colours for 25 keys and 8 pads, and a reading of every take.">
+  <meta property="og:image" content="https://thebonhomme.com/SymphonyInstrumentAnalysis/play/mpk-map.jpg">
+  <link rel="icon" type="image/svg+xml" href="../ds/brand/bonhomme-favicon.svg">
+  <link rel="apple-touch-icon" href="../ds/brand/bonhomme-apple-touch-icon.png">
+  <link rel="stylesheet" href="../ds/tokens.css">
+  <link rel="stylesheet" href="../ds/bonhomme.css">
+  <link rel="stylesheet" href="play.css">
+  <script src="../theme.js"></script>
+</head>
+<body>
+  <header class="mast"><div class="frame">
+    <a class="brand" href="https://thebonhomme.com/"><img src="../ds/brand/bonhomme-mark.svg" width="52" height="39" alt="">Le Bonhomme Pharma</a>
+    <nav class="navlinks" aria-label="Symphony">
+      <a href="../">Symphony</a>
+      <a href="../tutorial/" data-i18n="navLive">Live listen</a>
+      <a href="../piano/" data-i18n="navPiano">Piano</a>
+      <a href="./" aria-current="page" data-i18n="navPlay">Play</a>
+      <a href="../how-to.html" data-i18n="navHow">How it works</a>
+    </nav>
+    <div class="segments" role="group" aria-label="English / Français">
+      <button type="button" data-lang-switch="en" aria-pressed="true">EN</button>
+      <button type="button" data-lang-switch="fr" aria-pressed="false">FR</button>
+    </div>
+  </div></header>
+
+  <main>
+    <div class="frame">
+      <div class="head">
+        <h1 class="display"><span data-i18n="playH1a">Play-</span><em data-i18n="playH1b">along</em></h1>
+        <dl class="reads">
+          <div><dt class="label" data-i18n="playScore">score</dt><dd id="score">0</dd></div>
+          <div><dt class="label" data-i18n="playStreak">streak</dt><dd id="streak">0</dd></div>
+          <div><dt class="label" data-i18n="playRight">right</dt><dd id="right">&mdash;</dd></div>
+          <div><dt class="label" data-i18n="playTempo">tempo</dt><dd id="tempo">&mdash;</dd></div>
+        </dl>
+      </div>
+      <div class="plug" id="plug" data-state="ask">
+        <span class="lamp" aria-hidden="true"></span>
+        <p id="plugSay" role="status"></p>
+        <button type="button" class="act" id="connect" data-i18n="playConnect">Connect the MPK</button>
+      </div>
+
+      <div class="desk">
+        <nav class="path" aria-labelledby="pathT">
+          <span class="eyebrow" id="pathT" data-i18n="playPath">the way in</span>
+          <div id="path"></div>
+          <p class="label" data-i18n="playDots">Heard, found, in time</p>
+        </nav>
+
+        <section class="stage" aria-labelledby="songT">
+          <div class="say">
+            <h2 id="songT"></h2>
+            <p class="prose" id="tip"></p>
+          </div>
+          <div class="bar">
+            <button type="button" class="act go" id="start" aria-pressed="false"><span class="glyph" aria-hidden="true"></span><span id="startT"></span></button>
+            <div class="segments" id="mode" role="group" data-i18n-label="playMode">
+              <button type="button" data-v="listen" data-i18n="playModeListen">Listen</button>
+              <button type="button" data-v="wait" data-i18n="playModeWait">Wait for me</button>
+              <button type="button" data-v="time" data-i18n="playModeTime">Keep time</button>
+            </div>
+            <div class="segments step" role="group" data-i18n-label="playSpeed">
+              <button type="button" id="slower" data-i18n-label="playSlower">&minus;</button>
+              <span id="speed">60%</span>
+              <button type="button" id="faster" data-i18n-label="playFaster">+</button>
+            </div>
+            <div class="segments" id="hands" role="group" data-i18n-label="playHands" hidden>
+              <button type="button" data-v="both" data-i18n="playBoth">Both</button>
+              <button type="button" data-v="pads" data-i18n="playPadsOnly">Pads</button>
+              <button type="button" data-v="keys" data-i18n="playKeysOnly">Keys</button>
+            </div>
+            <div class="segments" id="names" role="group" data-i18n-label="playNames">
+              <button type="button" data-v="abc">C D E</button>
+              <button type="button" data-v="do">Do R&eacute; Mi</button>
+              <button type="button" data-v="finger" data-i18n="playFingers">Fingers</button>
+            </div>
+            <label class="tog"><input type="checkbox" id="click" checked><span data-i18n="playClick">Click</span></label>
+          </div>
+          <figure class="road" aria-labelledby="roadT">
+            <figcaption>
+              <span class="eyebrow" id="roadT" data-i18n="playRoadEyebrow">the road</span>
+              <span class="coach" id="coach" role="status"></span>
+              <img class="sig" src="../ds/brand/bonhomme-mark.svg" width="40" height="30" alt="Le Bonhomme Pharma">
+            </figcaption>
+            <svg id="road" role="img" data-i18n-label="playRoad"></svg>
+          </figure>
+        </section>
+      </div>
+
+      <section class="reading" id="reading" aria-labelledby="readT" hidden>
+        <div class="readhead">
+          <div>
+            <span class="eyebrow" data-i18n="playSheetEyebrow">the reading</span>
+            <h2 id="readT" tabindex="-1"></h2>
+            <p class="prose" id="readSay"></p>
+          </div>
+          <div class="actions" id="readDo"></div>
+        </div>
+        <dl class="reads wide" id="readNums"></dl>
+        <figure class="sheet" id="sheetBox" aria-labelledby="sheetT">
+          <figcaption><span class="label" id="sheetT" data-i18n="playSheet">The tune as written and as you played it</span><span class="label soft" data-i18n="playSheetKey">Outline: written. Dot: your hit. Cross: a wrong key.</span><img class="sig" src="../ds/brand/bonhomme-mark.svg" width="40" height="30" alt="Le Bonhomme Pharma"></figcaption>
+          <svg id="sheet" role="img" aria-labelledby="sheetT"></svg>
+        </figure>
+        <div class="pair" id="timing">
+          <figure aria-labelledby="histT">
+            <figcaption><span class="label" id="histT" data-i18n="playHist">Where your hits fell around the beat</span><span class="label soft" data-i18n="playHistKey">Each bar is 20 ms wide.</span><img class="sig" src="../ds/brand/bonhomme-mark.svg" width="40" height="30" alt="Le Bonhomme Pharma"></figcaption>
+            <svg id="hist" role="img" aria-labelledby="histT"></svg>
+          </figure>
+          <figure aria-labelledby="trendT">
+            <figcaption><span class="label" id="trendT" data-i18n="playTrend">Timing entropy, take after take</span><span class="label soft" data-i18n="playTrendKey">Falling is learning.</span><img class="sig" src="../ds/brand/bonhomme-mark.svg" width="40" height="30" alt="Le Bonhomme Pharma"></figcaption>
+            <svg id="trend" role="img" aria-labelledby="trendT"></svg>
+          </figure>
+          <p class="prose" data-i18n="playBitsWhy"></p>
+        </div>
+        <ul class="mix" id="mix"></ul>
+      </section>
+    </div>
+
+    <section class="band"><div class="frame">
+      <span class="eyebrow" data-i18n="playHowEyebrow">how to practise</span>
+      <ol class="steps">
+        <li><span class="n">1</span><h3 data-i18n="playHow1T">Listen</h3><p data-i18n="playHow1B"></p></li>
+        <li><span class="n">2</span><h3 data-i18n="playHow2T">Wait for me</h3><p data-i18n="playHow2B"></p></li>
+        <li><span class="n">3</span><h3 data-i18n="playHow3T">Keep time, slowly</h3><p data-i18n="playHow3B"></p></li>
+        <li><span class="n">4</span><h3 data-i18n="playHow4T">Fix two bars</h3><p data-i18n="playHow4B"></p></li>
+      </ol>
+    </div></section>
+
+    <section class="frame mpk" aria-labelledby="mapT">
+      <div class="lead">
+        <span class="eyebrow" data-i18n="playMapEyebrow">your MPK mini</span>
+        <h2 id="mapT" data-i18n="playMapT">Everything runs from the keyboard</h2>
+        <p class="prose" data-i18n="playMapB"></p>
+      </div>
+      <figure class="map">
+        <svg viewBox="0 0 1600 900" role="img" data-i18n-label="playMapAlt">
+          <image href="mpk-map.jpg" width="1600" height="900"/>
+          <g class="pins" aria-hidden="true"><g transform="translate(338 222)"><circle r="36"/><text y="17">1</text></g><g transform="translate(412 406)"><circle r="36"/><text y="17">2</text></g><g transform="translate(661 246)"><circle r="36"/><text y="17">3</text></g><g transform="translate(1128 232)"><circle r="36"/><text y="17">4</text></g><g transform="translate(800 716)"><circle r="36"/><text y="17">5</text></g></g>
+        </svg>
+        <figcaption><ol class="keyed">
+          <li><b data-i18n="playMap1T">Stick</b> <span data-i18n="playMapStick">bend and wobble</span></li>
+          <li><b data-i18n="playMap2T">Front pads</b> <span data-i18n="playMapFront">kick · snare · hat · open hat</span></li>
+          <li><b data-i18n="playMap3T">Back pads</b> <span data-i18n="playMapBack">back · next · do it · start</span></li>
+          <li><b data-i18n="playMap4T">Knobs 1 to 4</b> <span data-i18n="playMapKnobs">speed · you · band · tone</span></li>
+          <li><b data-i18n="playMap5T">Middle C</b> <span data-i18n="playMapHome">your right thumb</span></li>
+        </ol></figcaption>
+      </figure>
+      <div class="fix">
+        <h3 data-i18n="playSetT">If something doesn't answer</h3>
+        <dl>
+          <div><dt data-i18n="playSet1">The keys sound an octave off</dt><dd><button type="button" class="act" id="askFirst" data-i18n="playSet1B">Set my first key</button></dd></div>
+          <div><dt data-i18n="playSet2">The pads do nothing</dt><dd><button type="button" class="act" id="askPads" data-i18n="playSet2B">Teach my pads</button></dd></div>
+          <div><dt data-i18n="playSet3">Hits always read late</dt><dd><button type="button" class="act" id="noLag" data-i18n="playSet3B">Reset the delay</button></dd></div>
+          <div><dt data-i18n="playSet4">The sound trails your fingers: Bluetooth does that, a cable doesn't</dt><dd><output id="trail">&mdash;</output></dd></div>
+        </dl>
+        <p class="fixsay" id="fixSay" role="status"></p>
+        <p class="small" data-i18n="playSetNote"></p>
+        <p class="small" data-i18n="playSetPrivacy"></p>
+      </div>
+    </section>
+
+    <section class="band"><div class="frame own">
+      <div>
+        <span class="eyebrow" data-i18n="playFileEyebrow">your own music</span>
+        <h2 data-i18n="playFileT">Learn any tune you have as a MIDI file</h2>
+        <p class="prose" data-i18n="playFileB"></p>
+      </div>
+      <div class="pick">
+        <label class="btn filled" for="file"><span data-i18n="playFilePick">Open a MIDI file</span></label>
+        <input type="file" id="file" accept=".mid,.midi,audio/midi,audio/x-midi">
+        <label id="partBox" hidden><span class="label" data-i18n="playFilePart">Part to play</span><select id="part"></select></label>
+        <p class="fixsay" id="fileSay" role="status"></p>
+      </div>
+    </div></section>
+  </main>
+
+  <footer class="foot"><div class="frame">
+    <p>
+      <span data-i18n="hubFoot">Grown-up CLI stays on a Mac. Public pages: English and French first. Source:</span>
+      <a href="https://github.com/LeBonhommePharma/SymphonyInstrumentAnalysis">GitHub</a>
+      <span data-i18n="hubFamily">· part of the Le Bonhomme Pharma family</span>
+    </p>
+  </div></footer>
+
+  <script src="../i18n.js"></script>
+  <script src="words.js"></script>
+  <script src="midi.js"></script>
+  <script src="score.js"></script>
+  <script src="sound.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

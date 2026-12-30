@@ -93,3 +93,14 @@ jobs:
 
       - name: Enforce the palette contract
         run: python3 scripts/check_palette.py
+
+  play-along:
+    # The play-along page's own rules, driven with the bytes a real MPK mini mk3
+    # sends: which pad is which, which bars add up, who gets judged and how.
+    name: Play-along self-test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Lessons, MPK messages, judge, reading, sound
+        run: node scripts/play_selftest.js

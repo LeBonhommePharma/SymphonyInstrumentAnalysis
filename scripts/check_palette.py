@@ -258,11 +258,12 @@ def scan_css(css: str, rel: str, contract: dict, text_rules: bool = True) -> lis
 
 def scan_pitch_encoding(contract: dict) -> list[str]:
     """The safety encoding is pinned, so it cannot drift silently either."""
+    # The two pages that paint notes: the crayon piano, and the play-along beside it.
     kb = (ROOT / "web" / "keyboard.html").read_text(encoding="utf-8")
+    play = (ROOT / "docs" / "play" / "app.js").read_text(encoding="utf-8")
     out = []
-    for pc, spec in contract["pitch_crayons"].items():
-        if pc.startswith("$"):
-            continue
+    pinned = [(pc, spec) for pc, spec in contract["pitch_crayons"].items() if not pc.startswith("$")]
+    for pc, spec in pinned:
         r, g, b = spec["rgb"]
         if f"rgb: [{r}, {g}, {b}]" not in kb:
             out.append(
@@ -270,7 +271,19 @@ def scan_pitch_encoding(contract: dict) -> list[str]:
                 f"rgb({r}, {g}, {b}). The safety encoding is pinned by "
                 f"piano/palette_allowlist.json -- change both, deliberately, or neither."
             )
+    out += scan_crayon_list(play, "docs/play/app.js", [spec["rgb"] for _, spec in pinned])
     return out
+
+
+def scan_crayon_list(js: str, rel: str, want: list) -> list[str]:
+    """The play-along keeps the twelve as one list, C to B. Order is part of the encoding."""
+    m = re.search(r"var CRAYONS = (\[\[.*?\]\]);", js)
+    if m and json.loads(m.group(1)) == want:
+        return []
+    return [
+        f"{rel}: CRAYONS is not the twelve pinned pitch crayons, C to B. The safety encoding "
+        f"is pinned by piano/palette_allowlist.json -- change both, deliberately, or neither."
+    ]
 
 
 # ── self-test ───────────────────────────────────────────────────────────────
@@ -330,7 +343,19 @@ def self_test(contract: dict) -> int:
         print(f"  {verdict} {want:<8} {name}")
         if not ok:
             print(f"       expected flagged={should_flag}, got {got or 'no violations'}")
-    print(f"\n  {len(SELF_TEST_CASES) - failures}/{len(SELF_TEST_CASES)} self-tests passed")
+    pinned = [v["rgb"] for k, v in contract["pitch_crayons"].items() if not k.startswith("$")]
+    lists = [
+        ("the twelve crayons in order", pinned, False),
+        ("two crayons swapped, a wrong note colour", [pinned[1], pinned[0]] + pinned[2:], True),
+        ("a crayon missing", pinned[:-1], True),
+    ]
+    for name, rows, should_flag in lists:
+        flagged = bool(scan_crayon_list(f"var CRAYONS = {json.dumps(rows)};", "<self-test>", pinned))
+        ok = flagged == should_flag
+        failures += 0 if ok else 1
+        print(f"  {'ok  ' if ok else 'FAIL'} {'caught' if should_flag else 'allowed':<8} {name}")
+    total = len(SELF_TEST_CASES) + len(lists)
+    print(f"\n  {total - failures}/{total} self-tests passed")
     return 1 if failures else 0
 
 
