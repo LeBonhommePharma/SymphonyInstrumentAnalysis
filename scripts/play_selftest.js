@@ -212,6 +212,9 @@ group("the stage");
     same(where + " no frame draws with a broken number", calls.filter(c => c[0] !== "text").slice(0, 3), []); is(where + " and it writes the names", calls.some(c => c[0] === "text" && c[1] === "3"));
   }));
   is("lifting a crayon keeps its hue and makes it readable", crayons.every(c => { const l = lift(c, ink.fg, 0.3), top = a => a.indexOf(Math.max(...a)); return luma(l) >= 0.3 && (luma(c) < 0.3 || l === c || luma(l) === luma(c)) && top(l) === top(c); }));
+  // Until the picture of the keys arrives, plain ones stand in: every white key first, then the black ones on top.
+  { const st = new Stage(paper(), paper, { ink, crayons }), L = st.layout(1440, 840, 1, { keys: true, pads: false }, 96), tall = []; st.strip({ fillRect: (x, y, w, h) => tall.push(h) }, 0, L.keyX, L.y, L.keyW, L.kh);
+    is("the plain keys keep their black ones on top", tall.length === 25 && tall.slice(0, 15).every(h => h > L.kh * 0.9) && tall.slice(15).every(h => h < L.kh * 0.6), tall.map(Math.round)); }
   is("no colour is born in stage.js", !/#[0-9a-f]{6}\b|rgba?\(\s*\d+\s*,\s*[1-9]/i.test(fs.readFileSync(path.join(PLAY, "stage.js"), "utf8")));
 }
 

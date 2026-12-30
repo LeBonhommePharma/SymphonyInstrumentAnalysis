@@ -224,6 +224,8 @@
     S.run = null; send({ c: "clear" }); word = null; sparks = []; show("ready");
     if (!quiet) { forget(); reads(); idle(); paintStage(); }
   }
+  /** From a result back to the tunes. */
+  function leave() { forget(); show("ready"); reads(); idle(); paintStage(); $("start").focus({ preventScroll: true }); }
   function toggle() { if (S.run || S.starting) stop(); else start(); }
 
   function tick(ms) {
@@ -461,7 +463,7 @@
     if (k >= 0) { k += e.shiftKey ? 0 : 12; down(k, 0.75, e.timeStamp, low() + k, "c" + e.code); }
     else if (p) { down(99 + +p[1], 0.8, e.timeStamp); }
     else if (e.code === "Space" && e.target.tagName !== "BUTTON" && e.target.tagName !== "A") { e.preventDefault(); toggle(); }
-    else if (e.code === "Escape") { if (!$("panel").hidden) panel(false); else stop(); }
+    else if (e.code === "Escape") { if (!$("panel").hidden) panel(false); else if (box.dataset.state === "done") leave(); else stop(); }
   });
   window.addEventListener("keyup", function (e) { up("c" + e.code); });
   window.addEventListener("blur", function () { Object.keys(ringing).forEach(up); });
@@ -473,7 +475,7 @@
   function panel(open) { $("panel").hidden = !open; $("gear").setAttribute("aria-expanded", String(open)); }
   $("gear").onclick = function () { panel($("panel").hidden); }; $("shut").onclick = function () { panel(false); $("gear").focus(); };
   $("more").onclick = function () { if ($("reading").scrollIntoView) $("reading").scrollIntoView({ behavior: calm ? "auto" : "smooth" }); };
-  $("start").onclick = start; $("stop").onclick = function () { stop(); }; $("connect").onclick = function () { wake(); connect(); };
+  $("start").onclick = start; $("stop").onclick = function () { stop(); }; $("back").onclick = leave; $("connect").onclick = function () { wake(); connect(); };
   pick("mode", setMode); pick("names", function (v) { S.names = kept.names = v; keep(); paint(); });
   pick("hands", function (v) { S.hands = v; choose(S.base); });
   $("slower").onclick = function () { stepSpeed(-1); }; $("faster").onclick = function () { stepSpeed(1); };

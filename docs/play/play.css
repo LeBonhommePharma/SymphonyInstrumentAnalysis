@@ -82,7 +82,7 @@ kbd { display: none; padding: 5px 8px; border: 1px solid color-mix(in srgb, var(
 .how { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
 .console .coach { font: var(--fw-600) 1rem/1.4 var(--font-body); color: var(--fg); min-height: 1.4em; margin-top: -4px; }
 .plug { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 8px 12px; }
-.plug p { max-width: min(62ch, calc(100% - 21px)); font-size: var(--fs-sm); line-height: 1.45; color: var(--prose); }
+.plug p { max-width: min(62ch, calc(100% - 28px)); font-size: var(--fs-sm); line-height: 1.45; color: var(--prose); }
 .lamp { width: 9px; height: 9px; border-radius: var(--r-pill); border: 2px solid var(--fg-muted); flex: none; }
 .plug[data-state="on"] .lamp { background: var(--state-pass); border-color: var(--state-pass); box-shadow: var(--glow-mint-hard); }
 .plug[data-state="no"] .lamp { background: var(--state-warn); border-color: var(--state-warn); }
