@@ -59,6 +59,7 @@ kbd { display: none; padding: 5px 8px; border: 1px solid color-mix(in srgb, var(
 .reads small { font-size: var(--fs-xs); font-weight: var(--fw-500); color: var(--fg-muted); }
 .hud .reads { text-align: right; }
 .hud .reads dd { min-width: 4ch; }
+.stage[data-mode="listen"] .hud .reads { visibility: hidden; }
 .hud .hot dd { font-size: 1.75rem; line-height: 0.8; }
 
 /* ───────── Before a take: what to play and how ───────── */
@@ -81,7 +82,7 @@ kbd { display: none; padding: 5px 8px; border: 1px solid color-mix(in srgb, var(
 .how { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
 .console .coach { font: var(--fw-600) 1rem/1.4 var(--font-body); color: var(--fg); min-height: 1.4em; margin-top: -4px; }
 .plug { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 8px 12px; }
-.plug p { max-width: 62ch; font-size: var(--fs-sm); line-height: 1.45; color: var(--prose); }
+.plug p { max-width: min(62ch, calc(100% - 21px)); font-size: var(--fs-sm); line-height: 1.45; color: var(--prose); }
 .lamp { width: 9px; height: 9px; border-radius: var(--r-pill); border: 2px solid var(--fg-muted); flex: none; }
 .plug[data-state="on"] .lamp { background: var(--state-pass); border-color: var(--state-pass); box-shadow: var(--glow-mint-hard); }
 .plug[data-state="no"] .lamp { background: var(--state-warn); border-color: var(--state-warn); }
@@ -106,7 +107,7 @@ kbd { display: none; padding: 5px 8px; border: 1px solid color-mix(in srgb, var(
 .mix button { margin-left: 8px; min-height: 36px; }
 
 /* ───────── Settings ───────── */
-.panel { position: absolute; z-index: 4; top: 24px; right: 0; bottom: var(--keys); width: min(460px, 100%); padding: 14px var(--side) 22px; overflow-y: auto; background: color-mix(in srgb, var(--ground) 94%, transparent); border-left: 1px solid var(--rule); }
+.panel { position: absolute; z-index: 4; top: 24px; right: 0; bottom: var(--keys); width: min(460px, 100%); padding: 14px var(--side) 22px; overflow-y: auto; background: var(--ground); border-left: 1px solid var(--rule); }
 .paneltop { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
 .panel h2 { font-size: 1.25rem; }
 .panel h3 { margin-top: 20px; padding-bottom: 8px; font-size: 1rem; }

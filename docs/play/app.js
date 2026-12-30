@@ -133,7 +133,7 @@
   }
   function drawRoad() { layout(); notes(); paintStage(); }
   function verdict(l, text, ok) { word = { lane: l, text: text, ok: ok, at: performance.now() }; if (ok) sparks.push({ lane: l, at: word.at, ok: true }); stir(); }
-  function show(state) { box.dataset.state = state; if (state !== "ready") panel(false); }
+  function show(state) { box.dataset.state = state; box.dataset.mode = S.mode; if (state !== "ready") panel(false); }
 
   /* ───────── Words on the page ───────── */
   function coach(text) { box.querySelectorAll(".coach").forEach(function (e) { e.textContent = text; }); }
@@ -146,7 +146,7 @@
     else if (k.mode === "wait") { var g = k.groups.slice(0, k.at); $("right").textContent = g.length ? pct(g.filter(function (x) { return x.clean; }).length / g.length) : "—"; }
     else $("right").textContent = pct(done.filter(function (n) { return n.state === "hit"; }).length / done.length);
   }
-  function idle() { coach(t({ listen: "playSayListen", wait: "playSayWait", time: "playSayTime" }[S.mode])); }
+  function idle() { var pads = S.song && !S.song.hasKeys; coach(t({ listen: "playSayListen", wait: pads ? "playSayWaitPads" : "playSayWait", time: pads ? "playSayTimePads" : "playSayTime" }[S.mode])); }
 
   /** The way in: one stone per tune, its ring closing as the tune is heard, found, then played in time. */
   function paintPath() {

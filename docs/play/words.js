@@ -43,7 +43,7 @@ I18N.extend({
     playPlugBroke: "The browser could not open the keyboard. Unplug it, plug it back in, then connect again.",
     playNoSound: "This browser can't make sound here, so the page can only judge your hits.",
 
-    playSayListen: "Listen once and watch where the notes land.", playSayWait: "Press the key that lights up. The road waits for you.", playSayTime: "Hit each note as it touches the keys.",
+    playSayListen: "Listen once and watch where the notes land.", playSayWait: "Press the key that lights up. The road waits for you.", playSayTime: "Hit each note as it touches the keys.", playSayWaitPads: "Hit the pad that lights up. The road waits for you.", playSayTimePads: "Hit each note as it touches the pads.",
     playSayOctave: "The octave buttons moved your keys. The page followed: your first key is now {name}.",
     playSayMachine: "That was a machine's timing. Is the arpeggiator or Note Repeat on?", playSayStranger: "That pad is new to me. Open Settings, then Teach my pads.",
     playSayTaught: "Pad {n} of 8.", playSayTaughtAll: "Got all eight pads.", playSayTeach: "Hit the eight pads once each, from pad 1 to pad 8.", playSayFirst: "Press the first key on the left of your MPK.", playSayFirstOk: "Your first key is {name}.",
@@ -116,7 +116,7 @@ I18N.extend({
     playPlugBroke: "Le navigateur n’a pas pu ouvrir le clavier. Débranche-le, rebranche-le, puis reconnecte.",
     playNoSound: "Ce navigateur ne peut pas faire de son ici, la page peut seulement juger tes frappes.",
 
-    playSayListen: "Écoute une fois et regarde où tombent les notes.", playSayWait: "Appuie sur la touche allumée. La route t’attend.", playSayTime: "Frappe chaque note quand elle touche le clavier.",
+    playSayListen: "Écoute une fois et regarde où tombent les notes.", playSayWait: "Appuie sur la touche allumée. La route t’attend.", playSayTime: "Frappe chaque note quand elle touche le clavier.", playSayWaitPads: "Frappe le pad allumé. La route t’attend.", playSayTimePads: "Frappe chaque note quand elle touche les pads.",
     playSayOctave: "Les boutons d’octave ont déplacé tes touches. La page a suivi : ta première touche est maintenant {name}.",
     playSayMachine: "Ça, c’était une machine. L’arpégiateur ou Note Repeat est allumé ?", playSayStranger: "Je ne connais pas ce pad. Ouvre Réglages, puis Montrer mes pads.",
     playSayTaught: "Pad {n} sur 8.", playSayTaughtAll: "Les huit pads sont appris.", playSayTeach: "Frappe les huit pads une fois chacun, du pad 1 au pad 8.", playSayFirst: "Appuie sur la première touche à gauche de ton MPK.", playSayFirstOk: "Ta première touche est {name}.",
