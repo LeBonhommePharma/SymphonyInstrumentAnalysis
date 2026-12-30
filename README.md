@@ -24,6 +24,7 @@ The tutorial is a static HTTPS page. Open it **on the device that is making soun
 - Hub: https://thebonhomme.com/SymphonyInstrumentAnalysis/
 - Live listen: https://thebonhomme.com/SymphonyInstrumentAnalysis/tutorial/
 - Crayon piano (US or Canadian French): https://thebonhomme.com/SymphonyInstrumentAnalysis/piano/
+- Play-along for the AKAI MPK mini: https://thebonhomme.com/SymphonyInstrumentAnalysis/play/ (keys and pads over Web MIDI in Chrome, Edge or Firefox; Safari has no Web MIDI, so there it plays from the computer keyboard and the mouse)
 - ELI5: https://thebonhomme.com/SymphonyInstrumentAnalysis/how-to.html
 
 One-click: [Pages settings](https://github.com/LeBonhommePharma/SymphonyInstrumentAnalysis/settings/pages). The deploy workflow is `.github/workflows/pages.yml`. `GITHUB_TOKEN` cannot create the Pages site from this agent; that toggle is the missing step.

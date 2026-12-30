@@ -32,6 +32,10 @@ See [`README.md`](README.md), [`ios/README.md`](ios/README.md), and [`web/README
   Track discrimination uses the same float-dB peak-picker + density cluster as the crayon piano
   (27.5–5000 Hz; vocals and dense highs included).
   Canonical URL: `https://thebonhomme.com/SymphonyInstrumentAnalysis/tutorial/`.
+- **Play-along** (`docs/play/`): learn the 25-key AKAI MPK mini. Plain scripts, no build:
+  `midi.js` (what the hardware sends), `score.js` (lessons, judge, reading), `sound.js`,
+  `words.js` (EN/FR), `app.js` (the page). Notes use the pinned pitch crayons
+  (`check_palette.py` reads its list). Self-test, no install: `node scripts/play_selftest.js`.
 
 There is no database, backend service, build step, or test/lint framework configured.
 
