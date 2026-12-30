@@ -105,7 +105,7 @@
   Stage.prototype.strip = function (g, row, x, y, w, h) {
     var p = this.look.keys, k, b, ink = this.look.ink; if (p) { var ph = high(p) / 5; g.drawImage(p, 0, row * ph + 0.5, wide(p), ph - 1, x, y, w, h); return; }
     for (var pass = 0; pass < 2; pass++) for (k = 0; k < 25; k++) { // the picture hasn't come yet, or never will: plain keys
-      b = this.lane(k); if (b.black === !pass) { g.fillStyle = css(b.black ? (row === 2 || row === 4 ? ink.fg : ink.ground) : ink.fg, row || b.black ? 1 : 0.66); g.fillRect(b.x + 1, y, b.w - 2, b.black ? h * 0.52 : h * 0.97); }
+      b = this.lane(k); if (b.black === !!pass) { g.fillStyle = css(b.black ? (row === 2 || row === 4 ? ink.fg : ink.ground) : ink.fg, row || b.black ? 1 : 0.66); g.fillRect(b.x + 1, y, b.w - 2, b.black ? h * 0.52 : h * 0.97); }
     }
   };
   Stage.prototype.padBox = function (i) { var L = this.size, p = L.padW / 4, w = Math.min(p * 0.96, L.kh * 0.74), h = w * 0.94; return { x: L.padX + (i + 0.5) * p - w / 2, y: L.y + Math.max(5, (L.kh - h - 26) * 0.36), w: w, h: h }; };

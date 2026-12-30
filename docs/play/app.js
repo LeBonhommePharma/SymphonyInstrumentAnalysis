@@ -133,7 +133,7 @@
   }
   function drawRoad() { layout(); notes(); paintStage(); }
   function verdict(l, text, ok) { word = { lane: l, text: text, ok: ok, at: performance.now() }; if (ok) sparks.push({ lane: l, at: word.at, ok: true }); stir(); }
-  function show(state) { box.dataset.state = state; if (state !== "ready") panel(false); }
+  function show(state) { box.dataset.state = state; box.dataset.mode = S.mode; if (state !== "ready") panel(false); }
 
   /* ───────── Words on the page ───────── */
   function coach(text) { box.querySelectorAll(".coach").forEach(function (e) { e.textContent = text; }); }
@@ -146,7 +146,7 @@
     else if (k.mode === "wait") { var g = k.groups.slice(0, k.at); $("right").textContent = g.length ? pct(g.filter(function (x) { return x.clean; }).length / g.length) : "—"; }
     else $("right").textContent = pct(done.filter(function (n) { return n.state === "hit"; }).length / done.length);
   }
-  function idle() { coach(t({ listen: "playSayListen", wait: "playSayWait", time: "playSayTime" }[S.mode])); }
+  function idle() { var pads = S.song && !S.song.hasKeys; coach(t({ listen: "playSayListen", wait: pads ? "playSayWaitPads" : "playSayWait", time: pads ? "playSayTimePads" : "playSayTime" }[S.mode])); }
 
   /** The way in: one stone per tune, its ring closing as the tune is heard, found, then played in time. */
   function paintPath() {
@@ -224,6 +224,8 @@
     S.run = null; send({ c: "clear" }); word = null; sparks = []; show("ready");
     if (!quiet) { forget(); reads(); idle(); paintStage(); }
   }
+  /** From a result back to the tunes. */
+  function leave() { forget(); show("ready"); reads(); idle(); paintStage(); $("start").focus({ preventScroll: true }); }
   function toggle() { if (S.run || S.starting) stop(); else start(); }
 
   function tick(ms) {
@@ -461,7 +463,7 @@
     if (k >= 0) { k += e.shiftKey ? 0 : 12; down(k, 0.75, e.timeStamp, low() + k, "c" + e.code); }
     else if (p) { down(99 + +p[1], 0.8, e.timeStamp); }
     else if (e.code === "Space" && e.target.tagName !== "BUTTON" && e.target.tagName !== "A") { e.preventDefault(); toggle(); }
-    else if (e.code === "Escape") { if (!$("panel").hidden) panel(false); else stop(); }
+    else if (e.code === "Escape") { if (!$("panel").hidden) panel(false); else if (box.dataset.state === "done") leave(); else stop(); }
   });
   window.addEventListener("keyup", function (e) { up("c" + e.code); });
   window.addEventListener("blur", function () { Object.keys(ringing).forEach(up); });
@@ -473,7 +475,7 @@
   function panel(open) { $("panel").hidden = !open; $("gear").setAttribute("aria-expanded", String(open)); }
   $("gear").onclick = function () { panel($("panel").hidden); }; $("shut").onclick = function () { panel(false); $("gear").focus(); };
   $("more").onclick = function () { if ($("reading").scrollIntoView) $("reading").scrollIntoView({ behavior: calm ? "auto" : "smooth" }); };
-  $("start").onclick = start; $("stop").onclick = function () { stop(); }; $("connect").onclick = function () { wake(); connect(); };
+  $("start").onclick = start; $("stop").onclick = function () { stop(); }; $("back").onclick = leave; $("connect").onclick = function () { wake(); connect(); };
   pick("mode", setMode); pick("names", function (v) { S.names = kept.names = v; keep(); paint(); });
   pick("hands", function (v) { S.hands = v; choose(S.base); });
   $("slower").onclick = function () { stepSpeed(-1); }; $("faster").onclick = function () { stepSpeed(1); };
