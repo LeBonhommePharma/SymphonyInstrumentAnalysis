@@ -170,6 +170,8 @@ group("MIDI files");
   same("notes and lengths", f.tracks[0].notes.map(n => [n.t, n.d, n.n]), [[4, 0.5, 64], [4.5, 0.5, 95], [5, 1, 40]]);
   same("it picks the melody", P.bestTrack(f), 0);
   const s = P.fromSmf(f, 0, "x"); is("empty bar skipped, all on 25 keys, folds counted", s.notes[0].t === 0 && s.notes.every(n => n.k >= 0 && n.k < 25) && s.folded === 2 && s.auto.length === 2, s);
+  const sysex = Uint8Array.from([...str("MThd"), ...u32(6), 0, 0, 0, 1, 480 >> 8, 480 & 255, ...trk([[0, 0xf0, 3, 0x43, 0x12, 0xf7], [0, 0x90, 60, 90], [480, 0x80, 60, 0], end])]);
+  same("a maker's own message is stepped over, whole", P.parseSmf(sysex).tracks[0].notes.map(n => [n.t, n.d, n.n]), [[0, 1, 60]]);
   is("folding keeps the note's name", s.notes.every((n, i) => (n.k + s.low) % 12 === [64, 95, 40][i] % 12));
   same("a drum part goes to the pads", P.fromSmf(f, 1, "x").notes.map(n => n.p), [0, 1]);
   [[], [1, 2, 3], [...file].slice(0, 40), str("MThd")].forEach((b, i) => is("damaged file " + i + " is refused", (() => { try { P.parseSmf(Uint8Array.from(b)); return false; } catch (e) { return !!e.message; } })()));

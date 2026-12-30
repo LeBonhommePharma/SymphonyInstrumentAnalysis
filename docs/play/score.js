@@ -305,7 +305,7 @@
           if (type === 0x2f) break;
           continue;
         }
-        if (s === 0xf0 || s === 0xf7) { at += vlq(); continue; }
+        if (s === 0xf0 || s === 0xf7) { n = vlq(); at += n; continue; } // read the length first: reading it moves the place too
         var hi = s & 0xf0, ch = s & 15; if (hi < 0x80) throw new Error("this file is damaged");
         var a = u8(), b = hi === 0xc0 || hi === 0xd0 ? 0 : u8(), key = ch + ":" + a;
         if (hi === 0x90 && b) { var x = { t: t / div, d: 0.25, n: a, v: b / 127 }; (byCh[ch] = byCh[ch] || []).push(x); (open[key] = open[key] || []).push(x); }

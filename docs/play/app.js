@@ -183,21 +183,23 @@
     var out = Object.assign({}, song, { notes: mine, auto: auto, hasKeys: which === "keys", hasPads: which === "pads" });
     mine.forEach(function (n, i) { n.i = i; }); return out;
   }
+  /** A take and its reading go together: nothing may redraw a report whose take is gone. */
+  function forget() { S.take = null; S.lastRead = null; $("reading").hidden = true; }
   function choose(song, loop) {
-    stop(true); show("ready"); $("reading").hidden = true; if (S.base !== song) S.hands = "both";
-    S.base = song; S.loop = loop || null; S.take = null;
+    stop(true); show("ready"); forget(); if (S.base !== song) S.hands = "both";
+    S.base = song; S.loop = loop || null;
     var s = oneHand(song, S.hands); S.song = loop ? P.section(s, loop[0], loop[1], 4) : s;
     if (song.id !== "file") { kept.last = song.id; keep(); }
     paint();
   }
-  function setMode(m) { stop(true); show("ready"); S.mode = kept.mode = m; S.take = null; keep(); paint(); }
-  function setSpeed(v) { stop(true); show("ready"); S.speed = kept.speed = v; S.take = null; keep(); paint(); }
+  function setMode(m) { stop(true); show("ready"); S.mode = kept.mode = m; forget(); keep(); paint(); }
+  function setSpeed(v) { stop(true); show("ready"); S.speed = kept.speed = v; forget(); keep(); paint(); }
   function stepSpeed(d) { var i = 0; SPEEDS.forEach(function (v, j) { if (Math.abs(v - S.speed) < Math.abs(SPEEDS[i] - S.speed)) i = j; }); setSpeed(SPEEDS[Math.max(0, Math.min(SPEEDS.length - 1, i + d))]); }
   function step(d) { var i = P.SONGS.indexOf(S.base); choose(P.SONGS[(i + d + P.SONGS.length) % P.SONGS.length]); }
 
   /* ───────── Starting, running, ending ───────── */
   function start() {
-    stop(true); $("reading").hidden = true; sparks = []; word = null; if (box.dataset.state === "done") { show("ready"); S.take = null; idle(); paintStage(); }
+    stop(true); forget(); sparks = []; word = null; if (box.dataset.state === "done") { show("ready"); idle(); paintStage(); }
     if (box.scrollIntoView) box.scrollIntoView({ block: "end" }); // started from a pad, the page may be anywhere
     var token = S.starting = {};
     return audible().then(function () {
@@ -220,7 +222,7 @@
   function stop(quiet) {
     S.starting = null; if (!S.run) return;
     S.run = null; send({ c: "clear" }); word = null; sparks = []; show("ready");
-    if (!quiet) { S.take = null; reads(); idle(); paintStage(); }
+    if (!quiet) { forget(); reads(); idle(); paintStage(); }
   }
   function toggle() { if (S.run || S.starting) stop(); else start(); }
 
@@ -352,7 +354,7 @@
   var pedal = false, ringing = {};
   function down(l, v, ms, n, id) {
     if (!sound || sound.ctx.state !== "running") audible().then(function (s) { if (s && !S.run && !S.starting) idle(); });
-    if (l < 100) { held[l] = (held[l] || 0) + 1; ringing[id] = l; send({ c: "on", n: n, v: v, voice: S.song.voice, id: id }); }
+    if (l < 100) { held[l] = (held[l] || 0) + 1; ringing[id] = l; pedalled = pedalled.filter(function (x) { return x !== id; }); send({ c: "on", n: n, v: v, voice: S.song.voice, id: id }); }
     else { held[l] = 1; send({ c: "drum", p: l - 100, v: v }); setTimeout(function () { delete held[l]; stir(); }, 130); }
     judge(l, ms); stir();
   }
@@ -492,8 +494,8 @@
   $("file").onchange = function () { if (this.files[0]) openFile(this.files[0]); this.value = ""; };
   $("part").onchange = function () { useTrack(+this.value); };
 
-  window.onSymphonyLangChange = function () { paint(); if (S.plug) $("plugSay").textContent = S.plug[1](); if (!$("reading").hidden && S.lastRead) showReading(S.lastRead[0], S.lastRead[1]); };
-  function relay() { layout(); paintStage(); if (!$("reading").hidden && S.lastRead && S.lastRead[0]) showReading(S.lastRead[0], S.lastRead[1]); }
+  window.onSymphonyLangChange = function () { paint(); if (S.plug) $("plugSay").textContent = S.plug[1](); if (S.lastRead) showReading(S.lastRead[0], S.lastRead[1]); };
+  function relay() { layout(); paintStage(); if (S.lastRead && S.lastRead[0]) showReading(S.lastRead[0], S.lastRead[1]); }
   if (window.ResizeObserver) { var seen = ""; new ResizeObserver(function () { var b = size(box, 0, 0), now = b.w + "x" + b.h; if (b.w && now !== seen) { seen = now; relay(); } }).observe(box); }
   ["pixKeys", "pixPads"].forEach(function (id) { if (!picture(id)) $(id).addEventListener("load", relay); });
   if (document.fonts && document.fonts.load) Promise.all(["700 16px 'JetBrains Mono'", "700 64px 'Space Grotesk'"].map(function (f) { return document.fonts.load(f); })).then(paintStage, function () { });
