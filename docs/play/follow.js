@@ -32,7 +32,7 @@
       var c = F.chart = src.chart, s; F.src = src; F.now = 0; F.climb.enter(day(), F.pin); F.from = F.climb.level;
       if (src.live) { F.runs = []; s = { id: "any", part: "any", follow: src, live: true, title: src.name, bpm: 100, beats: 4, voice: "ep", low: P.LOW, notes: [], auto: [], length: 64, bars: 16, hasKeys: true, hasPads: true }; return s; }
       F.runs = rest(0, Math.ceil(c.bars.length / BARS), F.climb.next());
-      s = P.finish({ id: "any", part: "any", follow: src, title: src.name, bpm: c.bpm, beats: c.beats, voice: "ep", low: P.LOW, notes: laid(F.runs), auto: src.pcm ? [] : src.auto || (src.auto = C.band(c)), length: c.bars.length * c.beats });
+      s = P.finish({ id: "any", part: "any", follow: src, title: src.name, bpm: c.bpm, beats: c.beats, voice: "ep", low: src.low === undefined ? P.LOW : src.low, notes: laid(F.runs), auto: src.pcm ? [] : src.auto || (src.auto = C.band(c)), length: c.bars.length * c.beats });
       s.hasKeys = s.hasPads = true; return s;
     };
     /** Where a beat of the page is in the recording, in seconds. A loop jumps back. */
@@ -129,7 +129,8 @@
     };
 
     /* ───────── Opening one ───────── */
-    function fail(e) { F.busy = null; var n = e && e.name; A.coach(""); $("fileSay").textContent = n === "NotAllowedError" ? t("playNoShare") : n === "NoSound" ? t("playNoTabSound") : n === "NotFoundError" ? t("playNoMic") : t("playFileBad", { why: (e && e.message) || "?" }); A.paint(); }
+    /** job: what was being opened. If the person has moved on since, there is nothing to say. */
+    function fail(e, job) { if (job && F.busy !== job) return; F.busy = null; var n = e && e.name; A.coach(""); $("fileSay").textContent = n === "NotAllowedError" ? t("playNoShare") : n === "NoSound" ? t("playNoTabSound") : n === "NotFoundError" ? t("playNoMic") : t("playFileBad", { why: (e && e.message) || "?" }); A.paint(); }
     function ready(src) { F.busy = null; $("fileSay").textContent = ""; A.coach(""); A.choose(F.song(src)); return src; }
     function trim(bars) { var n = bars.length; while (n > 1 && bars[n - 1].every(function (x) { return x.c > 23; })) n--; return bars.slice(0, n); }
     F.chartOf = function (r) { var bars = []; for (var b = r.first; b + r.beats <= r.chords.length; b += r.beats) bars.push(H.bar(r.chords, b, r.beats)); return { beats: r.beats, spb: r.spb, bpm: 60 / r.spb, key: r.key, rhythm: r.rhythm, bars: trim(bars) }; };
@@ -153,27 +154,29 @@
       F.close(); var job = F.busy = { name: named(file) }; $("fileSay").textContent = ""; A.coach(t("playReading", { n: 0 })); A.paint();
       return Promise.all([A.wake(), file.arrayBuffer()]).then(function (x) { if (!x[0]) throw new Error(t("playNoSound")); return x[0].ctx.decodeAudioData(x[1]); }).then(function (buf) {
         return hear(buf, job).then(function (r) { if (F.busy !== job) return null; if (!r) throw new Error(t("playNoBeat")); var c = F.chartOf(r); if (c.bars.length < 2) throw new Error(t("playNoBeat")); return ready({ kind: "sound", name: job.name, chart: c, times: r.times, first: r.first, ear: r.ear, pcm: buf }); });
-      }).catch(function (e) { if (F.busy === job) fail(e); });
+      }).catch(function (e) { fail(e, job); });
     };
     F.midi = function (file, part) {
-      F.close(); return Promise.resolve(file.smf || file.arrayBuffer().then(function (b) { return P.parseSmf(new Uint8Array(b)); })).then(function (smf) {
-        var i = part === undefined ? P.bestTrack(smf) : part, own = P.fromSmf(smf, i, ""), M = Math.max(2, Math.round(own.beats)), all = own.auto.filter(function (n) { return n.n !== undefined; }).concat(own.notes.filter(function (n) { return n.k !== undefined; }).map(function (n) { return { t: n.t, d: n.d, n: own.low + n.k, v: 0.7 }; }));
+      F.close(); var job = F.busy = { name: file.smf ? file.name : named(file) }; return Promise.resolve(file.smf || file.arrayBuffer().then(function (b) { return P.parseSmf(new Uint8Array(b)); })).then(function (smf) {
+        if (F.busy !== job) return null; var i = part === undefined ? P.bestTrack(smf) : part, own = P.fromSmf(smf, i, ""), M = Math.max(2, Math.round(own.beats)), all = own.auto.filter(function (n) { return n.n !== undefined; }).concat(own.notes.filter(function (n) { return n.k !== undefined; }).map(function (n) { return { t: n.t, d: n.d, n: own.low + n.k, v: 0.7 }; }));
         if (!all.length) throw new Error(t("playNoNotes")); var r = H.written(all, Math.ceil(own.length / M) * M, M), c = F.chartOf(r); c.spb = 60 / smf.bpm; c.bpm = smf.bpm;
         var auto = own.auto.concat(own.notes.map(function (n) { return n.k === undefined ? { t: n.t, d: n.d, p: n.p, v: 0.5 } : { t: n.t, d: n.d, n: own.low + n.k, v: 0.5, voice: "ep" }; })).sort(function (a, b) { return a.t - b.t; });
-        return ready({ kind: "midi", name: file.smf ? file.name : named(file), smf: smf, part: i, chart: c, tune: own.notes, auto: auto });
-      }).catch(fail);
+        return ready({ kind: "midi", name: job.name, smf: smf, part: i, chart: c, low: own.low, tune: own.notes, auto: auto });
+      }).catch(function (e) { fail(e, job); });
     };
     F.open = function (file) { return /\.midi?$/i.test(file.name) || /midi/.test(file.type || "") ? F.midi(file) : F.sound(file); };
     /** A tab, a screen or the room. The question to the person goes first: browsers only allow it right after a click. */
     F.listen = function (kind) {
       F.close(); $("fileSay").textContent = ""; var ask = kind === "tab" ? D.tab() : D.room(), job = F.busy = { name: t(kind === "tab" ? "playNowTab" : "playNowRoom") };
+      function drop(s) { s.getTracks().forEach(function (q) { q.stop(); }); }
       return Promise.all([ask, A.wake()]).then(function (x) {
-        if (!x[1]) throw new Error(t("playNoSound")); var ctx = x[1].ctx, track = x[0].getAudioTracks()[0], set = track.getSettings ? track.getSettings() : {}, src = { kind: kind, name: job.name, live: new H.Live(ctx.sampleRate) }, off = null, late = kind === "room" ? (set.latency || 0) : 0;
+        if (F.busy !== job) { drop(x[0]); return null; } // the yes came after the person had moved on: nothing of theirs stays open
+        if (!x[1]) { drop(x[0]); throw new Error(t("playNoSound")); } var ctx = x[1].ctx, track = x[0].getAudioTracks()[0], set = track.getSettings ? track.getSettings() : {}, src = { kind: kind, name: job.name, live: new H.Live(ctx.sampleRate) }, off = null, late = kind === "room" ? (set.latency || 0) : 0;
         function got(y, end) { var L = src.live; if (!src.on) return; var gap = off === null ? 0 : end - off - (L.ear.seconds + y.length / ctx.sampleRate); if (gap > 0.1 && gap < 5) L.push(new Float32Array(Math.round(gap * ctx.sampleRate))); L.push(y); off = end - L.ear.seconds; }
         src.second = function (ms) { return (kind === "room" ? ctx.currentTime + (ms - performance.now()) / 1000 + late : A.heardAt(ms)) - (off === null ? 0 : off); };
         src.begin = function () { src.live = new H.Live(ctx.sampleRate); off = null; src.on = true; }; src.rest = function () { src.on = false; };
-        return D.listen(ctx, x[0], got).then(function (close) { src.close = close; track.onended = function () { src.gone = true; if (S.run && F.src === src) A.end(); }; ready(src); return A.start(); });
-      }).catch(fail);
+        return D.listen(ctx, x[0], got).then(function (close) { if (F.busy !== job) { close(); return null; } src.close = close; track.onended = function () { src.gone = true; if (S.run && F.src === src) A.end(); }; ready(src); return A.start(); });
+      }).catch(function (e) { fail(e, job); });
     };
     F.close = function () { F.busy = null; if (F.src && F.src.close) F.src.close(); F.src = null; F.runs = []; F.chart = null; F.pin = undefined; };
 

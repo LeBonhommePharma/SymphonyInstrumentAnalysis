@@ -61,7 +61,11 @@
   function canTab(nav) { nav = nav || global.navigator || {}; return !!(nav.mediaDevices && nav.mediaDevices.getDisplayMedia) && /Chrom(e|ium)\//.test(agent(nav)) && !/Android|Mobile/.test(agent(nav)); }
   function canRoom(nav) { nav = nav || global.navigator || {}; return !!(nav.mediaDevices && nav.mediaDevices.getUserMedia); }
   function tab() {
-    return global.navigator.mediaDevices.getDisplayMedia({ video: true, audio: Object.assign({ suppressLocalAudioPlayback: false }, RAW), systemAudio: "include", selfBrowserSurface: "exclude" }).then(function (s) {
+    var ask = { video: true, audio: Object.assign({ suppressLocalAudioPlayback: false }, RAW), systemAudio: "include", selfBrowserSurface: "exclude" };
+    if (global.CaptureController) { // stay on this page: without it Chrome jumps to the tab that was picked. The word for it changed once.
+      var c = new global.CaptureController(); ["focus-capturing-application", "no-focus-change"].some(function (v) { try { c.setFocusBehavior(v); ask.controller = c; return true; } catch (e) { return false; } });
+    }
+    return global.navigator.mediaDevices.getDisplayMedia(ask).then(function (s) {
       var a = s.getAudioTracks(); s.getVideoTracks().forEach(function (v) { v.stop(); }); if (!a.length) { var e = new Error("no sound shared"); e.name = "NoSound"; throw e; } return new global.MediaStream(a);
     });
   }

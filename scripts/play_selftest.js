@@ -13,7 +13,7 @@ const fs = require("fs"), path = require("path"), vm = require("vm");
 const ROOT = path.resolve(__dirname, ".."), PLAY = path.join(ROOT, "docs", "play");
 const M = require(path.join(PLAY, "midi.js")), P = require(path.join(PLAY, "score.js")), { Band } = require(path.join(PLAY, "sound.js"));
 
-let good = 0, bad = 0;
+let good = 0, bad = 0; const later = []; // checks that wait for an answer
 function is(name, ok, got) { if (ok) good++; else { bad++; console.log("  FAIL " + name + (got === undefined ? "" : "  got " + JSON.stringify(got))); } }
 function same(name, got, want) { is(name, JSON.stringify(got) === JSON.stringify(want), got); }
 function group(name) { console.log("· " + name); }
@@ -287,6 +287,23 @@ group("slowed down, a recording keeps its pitch");
   is("at 60% a 440 stays a 440", near(slow, 440) > 0.45 && near(slow, 264) < 0.05, [near(slow, 440), near(slow, 264)]);
 }
 
+group("opening a song, and changing your mind");
+later.push((async () => {
+  const track = () => ({ on: true, stop() { this.on = false; }, getSettings: () => ({}) }), chosen = [], said = []; let yes, started = 0, asked = null;
+  const el = {}, box = { PLAY_HEAR: H, PLAY_CLIMB: C, PLAY_SCORE: P, performance, setTimeout, Uint8Array, Float32Array, Promise, Date, Math };
+  box.window = box; box.MediaStream = function (a) { this.list = a; this.getTracks = this.getAudioTracks = () => a; };
+  box.navigator = { userAgent: "Chrome/140", mediaDevices: { getDisplayMedia: o => { asked = o; return new Promise(r => { yes = r; }); } } };
+  box.CaptureController = function () { this.setFocusBehavior = v => { if (v !== "no-focus-change") throw new TypeError(v); this.v = v; }; };
+  vm.createContext(box); ["deck.js", "follow.js"].forEach(f => vm.runInContext(fs.readFileSync(path.join(PLAY, f), "utf8").replace("typeof module", '"undefined"'), box));
+  const S = { song: null }, F = box.PLAY_FOLLOW.make({ S, t: (k, o) => { said.push(k); return k; }, $: id => el[id] = el[id] || { dataset: {} }, kept: {}, keep() {}, coach() {}, noteName: n => "n" + n, wake: async () => ({ ctx: { sampleRate: 48000 } }), choose: s => { chosen.push(s); S.song = s; }, start: () => { started++; }, paint() {}, notes() {}, span: () => 4 });
+  const sound = track(), film = track(), go = F.listen("tab"); F.close(); yes({ getAudioTracks: () => [sound], getVideoTracks: () => [film], getTracks: () => [sound, film] }); await go;
+  is("a yes that comes after you left starts nothing", !chosen.length && !started && !F.src, [chosen.length, started]); is("and lets go of the sound and the picture", !sound.on && !film.on, [sound.on, film.on]);
+  is("the page asks to stay in front, in whichever word the browser knows", asked.controller && asked.controller.v === "no-focus-change");
+  // A tune written two octaves up, over a bass: the keys must sound the notes of the file.
+  const smf = { bpm: 100, beats: 4, tracks: [{ name: "tune", notes: Array.from({ length: 32 }, (_, i) => ({ t: i, d: 1, n: 84 + [0, 4, 7, 12][i % 4], v: 0.8 })) }, { name: "bass", notes: Array.from({ length: 8 }, (_, i) => ({ t: 4 * i, d: 4, n: 36, v: 0.8 })) }] };
+  await F.midi({ smf, name: "high" }, 0); F.pin = 9; const s = F.song(F.src); same("a high tune keeps its pitch on the last step", s.notes.filter(n => n.k !== undefined).slice(0, 4).map(n => s.low + n.k), [84, 88, 91, 96]);
+})().catch(e => is("opening a song: " + e.message, false)));
+
 /* ───────── the words and the page ───────── */
 group("the words and the page");
 {
@@ -305,5 +322,4 @@ group("the words and the page");
   is("nothing is fetched from anywhere else", ![html, app, follow, fs.readFileSync(path.join(PLAY, "sound.js"), "utf8")].some(s => /fetch\(|XMLHttpRequest|sendBeacon|<script[^>]+https?:/.test(s)));
 }
 
-console.log("\nplay-along self-test: " + good + " passed, " + bad + " failed");
-process.exit(bad ? 1 : 0);
+Promise.all(later).then(() => { console.log("\nplay-along self-test: " + good + " passed, " + bad + " failed"); process.exit(bad ? 1 : 0); });
