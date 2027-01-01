@@ -423,7 +423,7 @@
     var r = S.run, k = S.take; if (!r || !k) return;
     if (l >= 100 ? !S.song.hasPads : !S.song.hasKeys) return; // the other hand is playing for fun
     if (r.mode === "time" && r.pos < -0.6) return;            // the count-in is not part of the tune
-    if (S.song.live && (r.gap || document.hidden || !k.notes.length)) return; // nothing to play against, or nobody looking at the road: for fun too
+    if (S.song.live && (r.gap || r.left || document.hidden || !k.notes.length)) return; // nothing to play against, or nobody looking at the road: for fun too
     var beat = r.mode === "wait" ? r.pos : S.song.live ? r.pos + (ms - r.last) / 1000 / r.spb : (heardAt(ms) - r.t0) / r.spb, h = k.hit(l, beat);
     if (h.ok) { verdict(l, t(h.grade === "close" ? "playClose" : h.grade === "early" ? "playEarly" : h.grade === "late" ? "playLate" : "playFound"), true); }
     else if (h.slip) {

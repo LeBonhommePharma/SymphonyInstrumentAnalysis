@@ -362,6 +362,14 @@ const tune = TUNES[1], forty = (() => { const from = Math.round(tune.lead * SR),
   q.feed(tune.x.subarray(0, 4 * SR), () => true); is("nothing is missed while the next one starts", !q.on && q.count("missed") === before, [before, q.count("missed")]); q.feed(tune.x.subarray(4 * SR, 25 * SR), () => true); is("then the road goes on, on the step that was asked for", q.on && F.climb.level >= Math.max(0, lv - 1) + 2 && q.count("hit") > hits && q.count("missed") === before, [F.climb.level, q.count("missed"), before]);
   const kept = F.keep(); is("the song that is kept holds only what was heard", kept && kept.bars.length * kept.beats * kept.spb < 24 && kept.bars.every(b => tune.round.includes(b[0][2])), kept && [kept.bars.length, kept.bars.map(b => b[0][2])]);
 }
+{ // drums alone, so every step without a chord is played on the same pad: which step a tap counts for has to follow the step all the same
+  const b = new Band(SR), x = new Float32Array(40 * SR), side = new Float32Array(1024), list = []; for (let i = 0; i < 78; i++) list.push({ c: "drum", p: i % 2, v: i % 2 ? 0.45 : 0.6, auto: true, at: Math.round((0.5 + i / 2) * SR) }, { c: "drum", p: 2, v: 0.3, auto: true, at: Math.round((0.75 + i / 2) * SR) });
+  b.cmd({ list }); for (let i = 0; i + 1024 <= x.length; i += 1024) b.process(x.subarray(i, i + 1024), side, 1024);
+  const q = stream(), { F, S, r } = q, seen = new Set(), wrong = []; let beat = 12; q.feed(x, () => true, () => {
+    if (r.pos < beat) return false; beat = Math.floor(r.pos) + 1; F.turn(F.climb.level ? -1 : 1); const from = F.runs[F.runs.length - 1].bar * 4;
+    S.song.notes.forEach(n => { if (n.t < Math.max(from, r.pos + 1)) return; const step = F.runAt(n.t).plan.step; seen.add(step); if (n.p !== 0 || n.plain !== (step !== "beat")) wrong.push([beat, n.t, step, n.p, n.plain]); }); return false; });
+  same("easier and harder change what a tap counts for, even where the pad stays the same", [[...seen].sort(), wrong.length], [["beat", "root"], 0]);
+}
 { // the bar moved by hand, one beat on: what was played stays where it sounded, and a phrase that was over is graded then
   const q = stream(tune), { F, S, L, r } = q, M = 4; q.feed(forty, () => true, () => F.shut < F.runs.length && r.pos > 30 && r.pos >= (F.runs[F.shut].bar + C.PHRASE) * M + 1 && Math.floor(r.pos) % M === 2); const was = S.take.notes.filter(n => n.state === "hit").map(n => n.t), marks = q.marks.length, shift = r.shift, g = L.G.map(H.most);
   q.one(); const d = L.shifted - r.shift; F.live(r, r.last + 16); same("judged notes move with the count", S.take.notes.filter(n => n.state === "hit").map(n => n.t), was.map(t => t + d)); is("the count did move", d !== 0 && S.song.notes.every((n, i) => n.t === S.take.notes[i].t && n.i === i), d); same("the phrase before it is graded, once", q.marks.length, marks + 1); same("and the chords move with it", L.G.slice(0, 12).map(H.most), g.slice(-d, 12 - d));

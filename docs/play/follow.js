@@ -90,11 +90,13 @@
     F.point = function (i) { F.pin = F.pin === i ? undefined : i; if (F.src) A.choose(F.song(F.src)); else { enter(); A.paint(); } };
 
     /* ───────── While it plays ───────── */
+    /** Two notes with one name are the same to the player and to the grade: the same key at the same time, standing for its step or not. */
+    function name(n) { return n.t + "," + (n.k === undefined ? "p" + n.p : n.k) + (n.plain ? "-" : ""); }
     function lay(pos, force) {
       var s = S.song, L = F.src.live, M = L.beats, far = A.span() * 1.25, last = F.runs[F.runs.length - 1];
       while (pos + far >= (last.bar + BARS) * M) { var plan = turn(F.runs.length); last = { bar: last.bar + BARS, plan: plan }; F.runs.push(last); force = true; }
       var c = F.chart = { beats: M, spb: L.at.spb, bpm: 60 / L.at.spb, key: L.key, rhythm: L.rhythm, bars: L.chart(last.bar + BARS + 1) }, cut = (Math.floor((pos + 0.5) / M) + 1) * M;
-      var list = laid(F.runs.filter(function (r) { return (r.bar + BARS) * M > cut; })).filter(function (n) { return n.t >= cut - 1e-6; }), id = list.map(function (n) { return n.t + "," + (n.k === undefined ? "p" + n.p : n.k); }).join(" "), is = s.notes.filter(function (n) { return n.t >= cut - 1e-6; }).map(function (n) { return n.t + "," + (n.k === undefined ? "p" + n.p : n.k); }).join(" ");
+      var list = laid(F.runs.filter(function (r) { return (r.bar + BARS) * M > cut; })).filter(function (n) { return n.t >= cut - 1e-6; }), id = list.map(name).join(" "), is = s.notes.filter(function (n) { return n.t >= cut - 1e-6; }).map(name).join(" ");
       s.bpm = c.bpm; s.beats = M; s.length = Math.ceil((pos + 24) / (16 * M)) * 16 * M; s.bars = s.length / M; if (id !== is) put(cut, list); else if (force) A.notes();
     }
     /** One frame of a song that is playing now. Returns false while there is no beat to follow: the road waits and nothing is judged. */
