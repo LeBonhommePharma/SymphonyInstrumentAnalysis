@@ -425,7 +425,7 @@
     if (r.mode === "time" && r.pos < -0.6) return;            // the count-in is not part of the tune
     if (S.song.live && (r.gap || r.left || document.hidden || !k.notes.length)) return; // nothing to play against, or nobody looking at the road: for fun too
     var beat = r.mode === "wait" ? r.pos : S.song.live ? r.pos + (ms - r.last) / 1000 / r.spb : (heardAt(ms) - r.t0) / r.spb, h = k.hit(l, beat);
-    if (h.ok) { verdict(l, t(h.grade === "close" ? "playClose" : h.grade === "early" ? "playEarly" : h.grade === "late" ? "playLate" : "playFound"), true); }
+    if (h.ok) { if (box.dataset.mpk !== "on") box.dataset.hand = "yes"; verdict(l, t(h.grade === "close" ? "playClose" : h.grade === "early" ? "playEarly" : h.grade === "late" ? "playLate" : "playFound"), true); }
     else if (h.slip) {
       verdict(l, h.slip.wanted === null || h.slip.wanted === l ? t("playExtra") : t("playNot", { played: laneName(l), wanted: laneName(h.slip.wanted) }), false);
       var off = k.octaveOff(); if (off) { mpk.base += off; saveMpk(); k.slips.splice(-2); if (r.mode === "wait" && k.groups[k.at]) k.groups[k.at].clean = true; coach(t("playSayOctave", { name: noteName(mpk.base, true) })); }
@@ -469,16 +469,28 @@
 
   /* ───────── The real keyboard, and every way it can be missing ───────── */
   var access = null, wired = [];
-  function plug(state, text) { $("plug").dataset.state = box.dataset.mpk = state; S.plug = [state, text]; $("plugSay").textContent = text(); stir(); }
+  /** short: why the keyboard can never get through here, in a few words. elsewhere: another browser can, so offer the address. */
+  function plug(state, text, short, elsewhere) { $("plug").dataset.state = box.dataset.mpk = state; S.plug = { text: text, short: short, elsewhere: !!elsewhere, copied: null }; plugged(); stir(); }
+  /** The same thing in both places: in full before a take, and in a line over the road during one. Pressing keys that do nothing must never be a riddle. */
+  function plugged() {
+    var p = S.plug; if (!p) return;
+    $("plugSay").textContent = p.text(); $("plugT").hidden = !p.short; $("plugT").textContent = p.short ? p.short() : ""; $("offT").textContent = p.short ? p.short() : t("playOff");
+    $("copy").hidden = !p.elsewhere; $("offDo").hidden = !!p.short && !p.elsewhere; $("copy").textContent = t(p.copied || "playCopy"); $("offDo").textContent = p.elsewhere ? t(p.copied || "playCopy") : t("playConnect");
+  }
+  function copy() {
+    var p = S.plug; function say(k) { p.copied = k; plugged(); }
+    return Promise.resolve().then(function () { return navigator.clipboard.writeText(location.origin + location.pathname); }).then(function () { say("playCopied"); }, function () { say("playCopyNo"); });
+  }
+  function safari() { var a = navigator.userAgent || ""; return /Safari\//.test(a) && !/Chrom|CriOS|FxiOS|Edg|Android/.test(a); }
   /** Shown inside another page that keeps MIDI to itself: no permission prompt would ever come. */
   function framed() {
     var policy = document.permissionsPolicy || document.featurePolicy;
     try { return window.self !== window.top && !!policy && !policy.allowsFeature("midi"); } catch (e) { return false; }
   }
   function connect() {
-    if (!window.isSecureContext) { plug("never", function () { return t("playPlugHttp"); }); return Promise.resolve(); }
-    if (!navigator.requestMIDIAccess) { plug("never", function () { return t("playPlugSafari"); }); return Promise.resolve(); }
-    if (framed()) { plug("never", function () { return t("playPlugFrame"); }); return Promise.resolve(); }
+    if (!window.isSecureContext) { plug("never", function () { return t("playPlugHttp"); }, function () { return t("playNoPage"); }); return Promise.resolve(); }
+    if (!navigator.requestMIDIAccess) { plug("never", function () { return t("playPlugSafari"); }, function () { return t(safari() ? "playNoSafari" : "playNoBrowser"); }, true); return Promise.resolve(); }
+    if (framed()) { plug("never", function () { return t("playPlugFrame"); }, function () { return t("playNoPage"); }); return Promise.resolve(); }
     return navigator.requestMIDIAccess().then(function (a) { access = a; a.onstatechange = look; look(); }, function (e) {
       var no = e && (e.name === "NotAllowedError" || e.name === "SecurityError"); plug("no", function () { return t(no ? "playPlugNo" : "playPlugBroke"); });
     });
@@ -533,7 +545,8 @@
   function panel(open) { $("panel").hidden = !open; $("gear").setAttribute("aria-expanded", String(open)); }
   $("gear").onclick = function () { panel($("panel").hidden); }; $("shut").onclick = function () { panel(false); $("gear").focus(); };
   $("more").onclick = function () { if ($("reading").scrollIntoView) $("reading").scrollIntoView({ behavior: calm ? "auto" : "smooth" }); };
-  $("start").onclick = start; $("stop").onclick = function () { stop(); }; $("back").onclick = leave; $("connect").onclick = function () { wake(); connect(); };
+  $("start").onclick = start; $("stop").onclick = function () { stop(); }; $("back").onclick = leave; $("connect").onclick = function () { wake(); connect(); }; $("copy").onclick = copy;
+  $("offDo").onclick = function () { if (S.plug.elsewhere) { copy(); return; } wake(); connect().then(function () { if (box.dataset.mpk !== "on") coach(S.plug.text()); }); };
   pick("mode", setMode); pick("names", function (v) { S.names = kept.names = v; keep(); paint(); });
   pick("hands", function (v) { S.hands = v; choose(S.base); });
   $("slower").onclick = function () { stepSpeed(-1); }; $("faster").onclick = function () { stepSpeed(1); };
@@ -551,7 +564,7 @@
   $("easier").onclick = function () { step(-1); }; $("harder").onclick = function () { step(1); }; $("slowBeat").onclick = $("halfBeat").onclick = function () { F.fold(2); }; $("fastBeat").onclick = $("twiceBeat").onclick = function () { F.fold(0.5); }; $("inThree").onclick = $("countIn").onclick = function () { F.meter(+this.dataset.n); }; $("oneHere").onclick = function () { F.one(performance.now()); };
   box.addEventListener("dragover", function (e) { e.preventDefault(); }); box.addEventListener("drop", function (e) { e.preventDefault(); var f = e.dataTransfer && e.dataTransfer.files[0]; if (f) openFile(f); });
 
-  window.onSymphonyLangChange = function () { paint(); if (S.plug) $("plugSay").textContent = S.plug[1](); if (S.lastRead) showReading(S.lastRead[0], S.lastRead[1]); };
+  window.onSymphonyLangChange = function () { paint(); plugged(); if (S.lastRead) showReading(S.lastRead[0], S.lastRead[1]); };
   function relay() { layout(); paintStage(); if (S.lastRead && S.lastRead[0]) showReading(S.lastRead[0], S.lastRead[1]); }
   if (window.ResizeObserver) { var seen = ""; new ResizeObserver(function () { var b = size(box, 0, 0), now = b.w + "x" + b.h; if (b.w && now !== seen) { seen = now; relay(); } }).observe(box); }
   ["pixKeys", "pixPads"].forEach(function (id) { if (!picture(id)) $(id).addEventListener("load", relay); });
