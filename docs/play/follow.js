@@ -49,15 +49,13 @@
 
     /* ───────── Phrase by phrase ───────── */
     function ends(i) { var r = F.runs[i], n = F.runs[i + 1]; return (n ? Math.min(n.bar, r.bar + BARS) : r.bar + BARS) * S.song.beats; }
-    /** Where a song has no chord, a step that needs one is played as the plain beat and says nothing about that step. Nor does a drum part about tunes. */
-    function taught(run) { var s = run.plan.step; if (s === "line" && F.src.tune) return F.src.tune.some(function (n) { return n.k !== undefined; }); return s === "beat" || s === "drum" || F.chart.bars.slice(run.bar, run.bar + BARS).some(function (b) { return b.some(function (x) { return x.c < 24; }); }); }
-    /** What phrase i came to so far: right, of all that was judged, and how many are left. */
+    /** What phrase i came to so far: right, of all that was judged, and how many are left. Plain notes are waited for, not counted. */
     function judged(i) {
       var run = F.runs[i], k = S.take, a = run.bar * S.song.beats - 1e-6, b = ends(i) - 1e-6, x = { right: 0, all: 0, left: 0 }; if (!k) return x;
-      function add(n, done, good) { if (!done) x.left += n; else { x.all += n; if (good) x.right += n; } }
-      if (k.mode === "wait") k.groups.forEach(function (g) { if (g.t >= a && g.t < b) add(g.notes.length, g.notes.every(function (n) { return n.state; }), g.clean); });
-      else k.notes.forEach(function (n) { if (n.t >= a && n.t < b) add(1, n.state, n.state === "hit"); });
-      if (!taught(run)) x.right = x.all = 0; return x;
+      function add(n, done, good) { if (!done) x.left++; else if (!S.song.notes[n.i].plain) { x.all++; if (good) x.right++; } }
+      if (k.mode === "wait") k.groups.forEach(function (g) { if (g.t < a || g.t >= b) return; var done = g.notes.every(function (n) { return n.state; }); g.notes.forEach(function (n) { add(n, done, g.clean); }); });
+      else k.notes.forEach(function (n) { if (n.t >= a && n.t < b) add(n, n.state, n.state === "hit"); });
+      return x;
     }
     /** A phrase is graded once, when it is over: all of it judged, or, where the road breaks off on beat `by`, its end before that. by Infinity: the take is over, so the phrase it stopped in is too. */
     function grade(by) {
@@ -101,9 +99,10 @@
     }
     /** One frame of a song that is playing now. Returns false while there is no beat to follow: the road waits and nothing is judged. */
     F.live = function (r, ms) {
-      var src = F.src, L = src.live, s = S.song, k = S.take, away = r.locked && ms - r.last > 1000, news = L.think(3, function () { return performance.now(); }), sec = src.second(ms); r.last = ms; F.quiet = L.quiet; // away: the page was out of sight
+      var src = F.src, L = src.live, s = S.song, k = S.take, away = r.locked && (r.left || ms - r.last > 1000), news = L.think(3, function () { return performance.now(); }), sec = src.second(ms); r.last = ms; r.left = false; F.quiet = L.quiet; // away: the page was out of sight
+      r.hold = L.still > 0; // the song may have stopped: until it sounds again or the silence is known for one, no note is called missed
       if (!L.at || L.quiet) { // a pause, the end of a song, or the person said the beat is wrong: what was due since then is nobody's miss
-        if (r.locked && !r.gap) { var from = L.at ? Math.min(r.pos, L.pos(L.ear.seconds - L.still)) : r.pos; P.only(s, k, function (n) { return n.state === "hit" || (n.state && n.t < from); }); grade(from); F.shut = F.runs.length; A.notes(); r.gap = true; }
+        if (r.locked && !r.gap) { var from = L.at ? Math.min(r.pos, L.pos(L.ear.seconds - L.still)) : r.pos; P.only(s, k, function (n) { return n.state; }); grade(from); F.shut = F.runs.length; A.notes(); r.gap = true; }
         return false;
       }
       var p = L.pos(sec), M = L.beats, d = r.locked ? L.shifted - r.shift : 0, anew = r.locked && (r.gap || away || d || M !== s.beats || Math.abs(Math.log2(L.at.spb / r.spb)) > 0.06);

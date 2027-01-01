@@ -331,6 +331,11 @@ group("climbing by what you played, not by what was in sight");
   for (const bpm of [70, 120, 190]) { const q = page({}); q.A.choose(q.F.song(known(4, bpm, 64))); perform(q, n => n.t % 16 < 8); is(bpm + " bpm: the first half of every phrase alone does not climb", q.F.climb.level === 0, q.F.climb.level); }
   const q = page({}); q.A.choose(q.F.song(known(4, 120, 32))); perform(q, () => false); same("nothing right stays on the first step", [q.F.climb.level, q.F.climb.know.root.all > 0], [0, false]);
 }
+group("bars without a chord");
+{
+  const q = page({}), src = known(4, 100, 16); [1, 2, 3].forEach(b => src.chart.bars[b] = [{ at: 0, d: 4, c: 24 }]); q.F.pin = 1; q.A.choose(q.F.song(src)); perform(q, n => n.lane >= 100 || n.t >= 16); const k = q.F.climb.know.root; // one note to play in the first phrase, and it is missed
+  is("the beat you tap there says nothing about the step", Math.abs(k.all - (0.6 * (0.6 * (0.6 * 1 + 4) + 4) + 4)) < 1e-9 && Math.abs(k.all - k.right - 0.216) < 1e-9, [k.right, k.all]);
+}
 group("a loop of two bars");
 {
   const q = page({}); q.F.pin = undefined; const s = q.F.song(known(4, 100, 64)); q.A.choose(s); const at = q.F.runs.findIndex((r, i) => i && r.plan.step !== q.F.runs[0].plan.step), bar = q.F.runs[at].bar; q.A.choose(s, [bar, bar + 2]);
@@ -341,7 +346,7 @@ function stream(s) {
   const q = page({}), { F, S } = q, src = { kind: "tab", name: "x", live: new H.Live(SR), second: ms => ms / 1000 }, L = src.live, tried = new Set(); q.A.choose(F.song(src)); S.take = new P.Take(S.song, "time", 1); const r = S.run = { mode: "time", pos: -1, spb: 0.6, last: 0 }; let sec = 0;
   const count = st => S.take.notes.filter(n => n.state === st).length, me = { F, S, L, r, on: false, marks: [], count, feed(x, right, until, hidden) {
     for (let i = 0; i + 1024 <= x.length; i += 1024) { L.push(x.subarray(i, i + 1024)); sec += 1024 / SR; if (hidden) continue; me.on = F.live(r, sec * 1000); if (!me.on) continue;
-      S.take.notes.forEach(n => { if (!n.state && !tried.has(n) && r.pos >= n.t && (r.pos - n.t) * r.spb < 0.2) { tried.add(n); if (right && right(n)) { S.take.hit(n.lane, n.t); n.sec = L.pos(sec) - r.pos + sec - (r.pos - n.t) * r.spb; } } }); S.take.pass(r.pos); if (until && until()) return i + 1024; }
+      S.take.notes.forEach(n => { if (!n.state && !tried.has(n) && r.pos >= n.t && (r.pos - n.t) * r.spb < 0.2) { tried.add(n); if (right && right(n)) { S.take.hit(n.lane, n.t); n.sec = L.pos(sec) - r.pos + sec - (r.pos - n.t) * r.spb; } } }); if (!r.hold) S.take.pass(r.pos); if (until && until()) return i + 1024; }
     return x.length; }, one() { F.one(sec * 1000); } };
   const mark = F.climb.mark; F.climb.mark = function (plan, a, b) { me.marks.push([plan.step, a, b]); return mark.call(this, plan, a, b); }; return me;
 }
@@ -349,8 +354,10 @@ group("following a song that stops and starts");
 const tune = TUNES[1], forty = (() => { const from = Math.round(tune.lead * SR), len = Math.round(16 * 4 * tune.spb * SR), x = new Float32Array(from + 3 * len); x.set(tune.x.subarray(0, from + len)); x.set(tune.x.subarray(from, from + len), from + len); x.set(tune.x.subarray(from, from + len), from + 2 * len); return x; })(); // the same round for a minute and a half
 {
   const q = stream(tune), { F, S, L, r } = q, due = () => S.take.notes.some(n => !n.state && (n.t - r.pos) * r.spb > 0.3 && (n.t - r.pos) * r.spb < 1); let at = q.feed(forty, () => true, () => r.pos > 24 && due());
-  is("locked, and hits land", r.locked && q.count("hit") > 8, [q.count("hit"), at / SR]); const hits = q.count("hit"), before = q.count("missed"); q.feed(new Float32Array(SR * 1.4)); const wrong = q.count("missed"); q.feed(new Float32Array(SR * 6));
-  is("notes come due in the first second of a silence", wrong > before, [before, wrong]); is("and none of them stays missed, nor any after", !q.on && q.count("missed") === before && S.take.notes.every(n => n.state), [before, wrong, q.count("missed")]); is("what was played stays", q.count("hit") === hits);
+  is("locked, and hits land", r.locked && q.count("hit") > 8, [q.count("hit"), at / SR]); const hits = q.count("hit"), before = q.count("missed"), streak = S.take.streak, marks = q.marks.length, late = () => S.take.notes.filter(n => !n.state && (r.pos - n.t) * r.spb > P.WIDE).length;
+  { const w = stream(tune), i = w.feed(forty, () => true, () => w.r.pos > 24 && w.S.take.notes.some(n => !n.state && (n.t - w.r.pos) * w.r.spb > 0.1 && (n.t - w.r.pos) * w.r.spb < 0.5)), m = w.count("missed"); w.feed(new Float32Array(SR * 1.1)); w.feed(forty.subarray(i + Math.round(1.1 * SR), i + 2 * SR)); is("a rest inside the song is no excuse", w.on && !w.r.gap && w.count("missed") > m, [m, w.count("missed")]); }
+  q.feed(new Float32Array(SR * 1.4)); is("notes come due in the first second of a silence, and wait", late() > 0 && q.count("missed") === before, [late(), before, q.count("missed")]); q.feed(new Float32Array(SR * 6));
+  is("once it is a silence they are gone, and nothing was missed", !q.on && q.count("missed") === before && S.take.notes.every(n => n.state), [before, q.count("missed")]); same("your row goes on, and the phrase it cut short is not graded", [S.take.streak, q.marks.length], [streak, marks]); is("what was played stays", q.count("hit") === hits);
   let threw = ""; const lv = F.climb.level; try { F.turn(-1); F.turn(1); F.turn(1); F.fold(2); F.turn(1); is("no song is kept while the beat is looked for", F.keep() === null); } catch (e) { threw = e.message; } same("easier and harder work while it listens", [threw, F.climb.level], ["", Math.max(0, lv - 1) + 3]);
   q.feed(tune.x.subarray(0, 4 * SR), () => true); is("nothing is missed while the next one starts", !q.on && q.count("missed") === before, [before, q.count("missed")]); q.feed(tune.x.subarray(4 * SR, 25 * SR), () => true); is("then the road goes on, on the step that was asked for", q.on && F.climb.level >= Math.max(0, lv - 1) + 2 && q.count("hit") > hits && q.count("missed") === before, [F.climb.level, q.count("missed"), before]);
   const kept = F.keep(); is("the song that is kept holds only what was heard", kept && kept.bars.length * kept.beats * kept.spb < 24 && kept.bars.every(b => tune.round.includes(b[0][2])), kept && [kept.bars.length, kept.bars.map(b => b[0][2])]);

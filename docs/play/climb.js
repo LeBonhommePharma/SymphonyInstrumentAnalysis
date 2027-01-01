@@ -121,12 +121,14 @@
   Climb.prototype.ahead = function (now, n) { var c = this.copy(), out = []; for (var i = 0; i < n; i++) { c.mark(now, 12, 12); now = c.next(); out.push(now); } return out; };
 
   /* ───────── A whole chart ───────── */
-  /** Notes of the phrase that starts on bar `from` and ends before bar `to`, for a plan. chart: { beats, spb, key, rhythm, bars: [[{at, d, c}]] }. tune: notes of a written tune, in beats. */
+  /** Notes of the phrase that starts on bar `from` and ends before bar `to`, for a plan. chart: { beats, spb, key, rhythm, bars: [[{at, d, c}]] }. tune: notes of a written tune, in beats.
+      plain: a note that says nothing about its step: the beat, where a bar has no chord for the step to use, and a drum part where the step is a tune. */
   function phrase(chart, from, plan, tune, to) {
     var out = [], M = chart.beats; for (var b = from; b < Math.min(chart.bars.length, from + PHRASE, to === undefined ? Infinity : to); b++) {
       var list; if (plan.step === "line" && tune) list = tune.filter(function (n) { return n.t >= b * M - 1e-6 && n.t < (b + 1) * M - 1e-6; }).map(function (n) { return { t: n.t - b * M, d: n.d, k: n.k, p: n.p, f: n.f || 0 }; });
       else { var nx = chart.bars[b + 1]; list = play(plan.step, { n: b, chords: chart.bars[b], next: nx && nx[0].c }, chart); }
-      list.forEach(function (n) { n.t += b * M; n.step = plan.step; n.back = !!plan.back; if (n.k === undefined) delete n.k; if (n.p === undefined) delete n.p; out.push(n); });
+      var own = plan.step === "line" && tune, bare = plan.step !== "beat" && plan.step !== "drum" && !chart.bars[b].some(function (x) { return x.c < 24; });
+      list.forEach(function (n) { n.t += b * M; n.step = plan.step; n.back = !!plan.back; n.plain = own ? n.k === undefined : bare; if (n.k === undefined) delete n.k; if (n.p === undefined) delete n.p; out.push(n); });
     }
     return out;
   }

@@ -263,7 +263,7 @@
     var now = performance.now(), s = S.song;
     if (s.live) {
       var on = F.live(r, now); $("hearing").hidden = on; box.dataset.hears = on ? "yes" : "no"; if (!on) $("hearS").textContent = t(F.quiet ? "playQuiet" : "playHearing"); if (!V) notes();
-      if (on) { passed(r); F.hud(r.pos); }
+      if (on) { if (!r.hold) passed(r); F.hud(r.pos); }
     } else if (r.mode === "wait") {
       // The road runs up to the next note and stands there until the right key goes down. A recording runs and stands with it.
       var g = S.take.groups[S.take.at], to = g ? g.t : s.length, dt = Math.min(0.1, (now - r.last) / 1000), gap = to - r.pos, d = r.deck; r.last = now;
@@ -271,7 +271,7 @@
         if (gap > 1e-3 && !d.on) { r.t0 = sound.ctx.currentTime + 0.03 - r.pos * r.spb; d.play(r.pos, r.t0 + r.pos * r.spb, r.spb); }
         if (d.on) { r.pos = Math.max(r.pos, Math.min(to, (heardAt(now) - r.t0) / r.spb)); if (r.pos >= to - 1e-3) { r.pos = to; if (g) d.stop(); } else d.pump(); }
       } else r.pos = Math.min(to, r.pos + dt / r.spb * Math.max(1, 2.5 * gap)); // the further behind your hand, the faster it runs
-      var z = S.take.groups[S.take.groups.length - 1]; if (!g && r.pos >= Math.min(s.length, z ? z.t + 1 : s.length) - 1e-6) { finish(); return; }
+      var z = S.take.groups[S.take.groups.length - 1]; if (!g && r.pos >= Math.min(s.length, z && !s.follow ? z.t + 1 : s.length) - 1e-6) { finish(); return; }
     } else {
       r.pos = (heardAt(now) - r.t0) / r.spb; if (r.deck) r.deck.pump();
       if (S.take) passed(r);
@@ -423,7 +423,7 @@
     var r = S.run, k = S.take; if (!r || !k) return;
     if (l >= 100 ? !S.song.hasPads : !S.song.hasKeys) return; // the other hand is playing for fun
     if (r.mode === "time" && r.pos < -0.6) return;            // the count-in is not part of the tune
-    if (S.song.live && (r.gap || !k.notes.length)) return;     // nothing to play against: for fun too
+    if (S.song.live && (r.gap || document.hidden || !k.notes.length)) return; // nothing to play against, or nobody looking at the road: for fun too
     var beat = r.mode === "wait" ? r.pos : S.song.live ? r.pos + (ms - r.last) / 1000 / r.spb : (heardAt(ms) - r.t0) / r.spb, h = k.hit(l, beat);
     if (h.ok) { verdict(l, t(h.grade === "close" ? "playClose" : h.grade === "early" ? "playEarly" : h.grade === "late" ? "playLate" : "playFound"), true); }
     else if (h.slip) {
@@ -525,7 +525,7 @@
   var gone = 0;
   function pause() { if (!S.run && !(S.starting && S.song && S.song.live)) return; stop(); coach(t("playSayPaused")); }
   function leash() { clearTimeout(gone); if (document.hidden) gone = setTimeout(pause, 180000); }
-  document.addEventListener("visibilitychange", function () { leash(); if (document.hidden && S.run && !S.song.live) pause(); });
+  document.addEventListener("visibilitychange", function () { leash(); if (document.hidden && S.run) S.run.left = true; if (document.hidden && S.run && !S.song.live) pause(); });
 
   /* ───────── Buttons ───────── */
   function pick(id, fn) { $(id).addEventListener("click", function (e) { var b = e.target.closest("button"); if (b && b.dataset.v) fn(b.dataset.v); }); }
