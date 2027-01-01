@@ -362,7 +362,7 @@
     }
     read.mix.slice(0, 2).forEach(function (m) { $("mix").append(html("li", "", t(m.n === 1 ? "playMix1" : "playMix", { played: laneName(m.played), wanted: laneName(m.wanted), n: m.n }))); });
     drawSheet(read); if (read.slots) { drawHist(read); drawTrend(g); }
-    if (document.activeElement === document.body || $("stop").contains(document.activeElement)) $("readT").focus({ preventScroll: true });
+    if (document.activeElement === document.body || $("stop").contains(document.activeElement) || $("off").contains(document.activeElement)) $("readT").focus({ preventScroll: true });
   }
 
   function drawSheet(read) {
@@ -470,11 +470,14 @@
   /* ───────── The real keyboard, and every way it can be missing ───────── */
   var access = null, wired = [];
   /** short: why the keyboard can never get through here, in a few words. elsewhere: another browser can, so offer the address. */
-  function plug(state, text, short, elsewhere) { $("plug").dataset.state = box.dataset.mpk = state; S.plug = { text: text, short: short, elsewhere: !!elsewhere, copied: null }; plugged(); stir(); }
+  function plug(state, text, short, elsewhere) {
+    if (state === "on") { S.told = false; delete box.dataset.hand; } // pulled out later, its keys go dead again, and the road must say so again
+    $("plug").dataset.state = box.dataset.mpk = state; S.plug = { text: text, short: short, elsewhere: !!elsewhere, copied: null }; plugged(); stir();
+  }
   /** The same thing in both places: in full before a take, and in a line over the road during one. Pressing keys that do nothing must never be a riddle. */
   function plugged() {
     var p = S.plug; if (!p) return;
-    $("plugSay").textContent = p.text(); $("plugT").hidden = !p.short; $("plugT").textContent = p.short ? p.short() : ""; $("offT").textContent = p.short ? p.short() : t("playOff");
+    $("plugSay").textContent = p.text(); $("plugT").hidden = !p.short; $("plugT").textContent = p.short ? p.short() : ""; $("offT").textContent = p.short ? p.short() : S.told ? p.text() : t("playOff"); $("off").dataset.told = S.told && !p.short ? "yes" : "";
     $("copy").hidden = !p.elsewhere; $("offDo").hidden = !!p.short && !p.elsewhere; $("copy").textContent = t(p.copied || "playCopy"); $("offDo").textContent = p.elsewhere ? t(p.copied || "playCopy") : t("playConnect");
   }
   function copy() {
@@ -546,7 +549,7 @@
   $("gear").onclick = function () { panel($("panel").hidden); }; $("shut").onclick = function () { panel(false); $("gear").focus(); };
   $("more").onclick = function () { if ($("reading").scrollIntoView) $("reading").scrollIntoView({ behavior: calm ? "auto" : "smooth" }); };
   $("start").onclick = start; $("stop").onclick = function () { stop(); }; $("back").onclick = leave; $("connect").onclick = function () { wake(); connect(); }; $("copy").onclick = copy;
-  $("offDo").onclick = function () { if (S.plug.elsewhere) { copy(); return; } wake(); connect().then(function () { if (box.dataset.mpk !== "on") coach(S.plug.text()); }); };
+  $("offDo").onclick = function () { if (S.plug.elsewhere) { copy(); return; } wake(); connect().then(function () { if (box.dataset.mpk !== "on") { S.told = true; plugged(); } }); };
   pick("mode", setMode); pick("names", function (v) { S.names = kept.names = v; keep(); paint(); });
   pick("hands", function (v) { S.hands = v; choose(S.base); });
   $("slower").onclick = function () { stepSpeed(-1); }; $("faster").onclick = function () { stepSpeed(1); };

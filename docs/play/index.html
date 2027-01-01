@@ -61,10 +61,12 @@
       <button type="button" class="act when-ready" id="gear" aria-expanded="false" aria-controls="panel"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.6"/><circle cx="8" cy="17" r="2.6"/></svg><span data-i18n="playSettings">Settings</span></button>
     </div>
 
-    <div class="off when-playing" id="off"><p><span class="lamp" aria-hidden="true"></span><b id="offT"></b><button type="button" class="act" id="offDo"></button></p></div>
-    <div class="steer when-playing">
-      <div class="segments" role="group" data-i18n-label="playStep"><button type="button" id="easier" data-i18n="playEasier">Easier</button><button type="button" id="harder" data-i18n="playHarder">Harder</button></div>
-      <div class="segments caught" role="group" data-i18n-label="playBeatFix"><button type="button" id="slowBeat" data-i18n="playBeatSlow">Beat &divide; 2</button><button type="button" id="fastBeat" data-i18n="playBeatFast">Beat &times; 2</button><button type="button" id="inThree"></button><button type="button" id="oneHere" data-i18n="playOne">Bar starts here</button></div>
+    <div class="over when-playing">
+      <div class="steer">
+        <div class="segments" role="group" data-i18n-label="playStep"><button type="button" id="easier" data-i18n="playEasier">Easier</button><button type="button" id="harder" data-i18n="playHarder">Harder</button></div>
+        <div class="segments caught" role="group" data-i18n-label="playBeatFix"><button type="button" id="slowBeat" data-i18n="playBeatSlow">Beat &divide; 2</button><button type="button" id="fastBeat" data-i18n="playBeatFast">Beat &times; 2</button><button type="button" id="inThree"></button><button type="button" id="oneHere" data-i18n="playOne">Bar starts here</button></div>
+      </div>
+      <div class="off" id="off"><p><span class="lamp" aria-hidden="true"></span><b id="offT" role="status"></b><button type="button" class="act" id="offDo"></button></p></div>
     </div>
     <div class="hearing when-playing" id="hearing" hidden><p class="display" data-i18n="playHearT">Listening</p><p class="prose" id="hearS" role="status"></p></div>
 
