@@ -13,7 +13,7 @@ const fs = require("fs"), path = require("path"), vm = require("vm");
 const ROOT = path.resolve(__dirname, ".."), PLAY = path.join(ROOT, "docs", "play");
 const M = require(path.join(PLAY, "midi.js")), P = require(path.join(PLAY, "score.js")), { Band } = require(path.join(PLAY, "sound.js"));
 
-let good = 0, bad = 0;
+let good = 0, bad = 0; const later = []; // checks that wait for an answer
 function is(name, ok, got) { if (ok) good++; else { bad++; console.log("  FAIL " + name + (got === undefined ? "" : "  got " + JSON.stringify(got))); } }
 function same(name, got, want) { is(name, JSON.stringify(got) === JSON.stringify(want), got); }
 function group(name) { console.log("· " + name); }
@@ -218,6 +218,92 @@ group("the stage");
   is("no colour is born in stage.js", !/#[0-9a-f]{6}\b|rgba?\(\s*\d+\s*,\s*[1-9]/i.test(fs.readFileSync(path.join(PLAY, "stage.js"), "utf8")));
 }
 
+/* ───────── any song: the ear ───────── */
+const H = require(path.join(PLAY, "hear.js")), C = require(path.join(PLAY, "climb.js")), D = require(path.join(PLAY, "deck.js"));
+// Made-up songs, so every chord is known. The page's own band plays them, a second of silence or less comes first.
+// A waltz with a hit on every half beat can also be counted in twos of one and a half: `told` is the press of "In 3" that settles it.
+const TUNES = [
+  { M: 4, bpm: 96, key: 0, round: [0, 7, 21, 5] }, { M: 4, bpm: 128, key: 21, round: [21, 5, 0, 7] }, { M: 4, bpm: 74, key: 14, round: [14, 19, 21, 14] },
+  { M: 3, bpm: 110, key: 7, round: [7, 0, 2, 7], told: 3 }, { M: 3, bpm: 156, key: 21, round: [21, 14, 16, 21], told: 3 }, { M: 4, bpm: 142, key: 16, round: [16, 0, 7, 2] }, { M: 4, bpm: 88, key: 10, round: [10, 10, 3, 5] },
+].map(o => ({ ...o, spb: 60 / o.bpm, lead: 0.3 + o.bpm / 300, bars: Array.from({ length: 16 }, (_, b) => [{ at: 0, d: o.M, c: o.round[b % 4] }]) }));
+const SR = 22050;
+function render(s) {
+  const b = new Band(SR), n = Math.ceil((s.lead + s.bars.length * s.M * s.spb + 0.5) * SR), L = new Float32Array(n), R = new Float32Array(n);
+  b.cmd({ list: C.band({ beats: s.M, spb: s.spb, key: s.key, bars: s.bars }).map((e, i) => { const at = Math.round((s.lead + e.t * s.spb) * SR); return e.p !== undefined ? { c: "drum", p: e.p, v: e.v, auto: true, at } : { c: "on", n: e.n, v: e.v, voice: e.voice || "ep", d: e.d * s.spb, auto: true, id: "x" + i, at }; }) });
+  for (let i = 0; i < n; i += 1024) b.process(L.subarray(i, i + 1024), R.subarray(i, i + 1024), Math.min(1024, n - i));
+  return L;
+}
+const mean = a => a.reduce((x, y) => x + y, 0) / (a.length || 1);
+group("a song that isn't playing: the whole of it, heard first");
+const heard = TUNES.map(s => {
+  const x = render(s), ear = new H.Ear(SR); ear.push(x); const r = H.read(ear, { count: s.told }), who = s.bpm + " bpm in " + s.M; s.x = x;
+  is(who + " its tempo", r && Math.abs(r.bpm / s.bpm - 1) < 0.02, r && r.bpm); is(who + " its bars have " + s.M + " beats", r && r.beats === s.M, r && r.beats); if (!r) return 0;
+  let near = 0, right = 0, ones = 0; const all = s.bars.length * s.M, at = t => r.times.reduce((a, b) => Math.abs(b - t) < Math.abs(a - t) ? b : a);
+  for (let k = 0; k < all; k++) { const t = s.lead + k * s.spb, i = r.times.indexOf(at(t)); near += Math.abs(r.times[i] - t) < 0.05; right += r.chords[i] && H.most(r.chords[i]) === s.round[Math.floor(k / s.M) % 4] ? 1 : 0; if (k % s.M === 0) ones += (i - r.first) % r.beats === 0 ? 1 : 0; }
+  is(who + " its beats, within 50 ms", near / all > 0.95, near / all); is(who + " its first beats", ones / s.bars.length > 0.9, ones / s.bars.length); is(who + " its chords", right / all > 0.9, right / all); return right / all;
+});
+console.log("  chords right: " + (100 * mean(heard)).toFixed(1) + "% of the beats of " + TUNES.length + " songs");
+is("a minute of silence is not a song", (() => { const e = new H.Ear(SR); e.push(new Float32Array(SR * 20)); const r = H.read(e); return !r || r.chords.every(c => H.most(c) === H.NONE); })());
+
+group("a song that is playing now: heard as it goes");
+TUNES.slice(0, 5).forEach(s => {
+  const who = s.bpm + " bpm in " + s.M, L = new H.Live(SR), off = [], said = new Map(); let lock = 0;
+  for (let i = 0; i + 1024 <= s.x.length; i += 1024) {
+    L.push(s.x.subarray(i, i + 1024)); const fresh = L.think(1e9, () => 0), t = L.ear.seconds; if (!L.at) continue; if (!lock) { lock = t; if (s.told) { L.meter(s.told); continue; } }
+    const p = L.pos(t), d = p - (t - s.lead) / s.spb, k = Math.round(d); if (t > 15) off.push([Math.abs(d - k) * s.spb, ((k % s.M) + s.M) % s.M === 0]);
+    if (fresh) { const b = Math.floor(p / L.beats) + 1, bars = L.chart(b + 1); said.set(b, [bars[b][0].c, k, t]); }
+  }
+  is(who + " finds the beat in nine seconds", lock && lock < 9, lock); is(who + " is on it after fifteen, within 60 ms", off.filter(o => o[0] < 0.06).length / off.length > 0.95, off.filter(o => o[0] < 0.06).length / off.length);
+  is(who + " knows where a bar starts", off.filter(o => o[1]).length / off.length > 0.95, off.filter(o => o[1]).length / off.length);
+  const loop = s.lead + 9 * s.M * s.spb, late = [...said].filter(([b, v]) => v[2] > loop && b * s.M - v[1] < 16 * s.M);
+  is(who + " names the next chord before it comes, once the round was heard", late.length > 2 && late.filter(([b, v]) => v[0] === s.round[(((b * s.M - v[1]) / s.M) % 4 + 4) % 4]).length / late.length > 0.85, late.map(([b, v]) => v[0]));
+});
+
+/* ───────── any song: the ladder ───────── */
+group("one song, ten steps");
+const chart = { beats: 4, spb: 0.6, key: 0, rhythm: [1, 0.2, 0.5, 0.7, 0.9, 0.2, 0.6, 0.3], bars: TUNES[0].bars };
+same("the ten steps, easy first", C.STEPS, ["beat", "root", "drum", "bass", "two", "three", "comp", "broken", "hands", "line"]);
+{
+  const say = s => C.phrase(chart, 0, { step: s }), load = s => say(s).length;
+  is("the first step is one pad on the beat", say("beat").length === 16 && say("beat").every((n, i) => n.p === 0 && n.t === i)); is("then one note a bar", load("root") === 4, load("root"));
+  is("the chords come as two notes, then three", load("two") === 8 && load("three") === 12, [load("two"), load("three")]);
+  for (let c = 0; c < 24; c++) for (const M of [3, 4]) { const ch = { beats: M, spb: 0.5, key: c, rhythm: chart.rhythm, bars: [[{ at: 0, d: M, c }], [{ at: 0, d: M, c: (c + 5) % 12 + 12 * (c > 11) }]] };
+    C.STEPS.forEach(s => { const list = C.phrase(ch, 0, { step: s }); is("chord " + c + " in " + M + ", " + s + ": inside the keys, inside the bars", list.length && list.every(n => (n.k === undefined ? n.p >= 0 && n.p < 4 : n.k >= 0 && n.k < 25) && n.t >= 0 && n.t < 2 * M && n.d > 0)); });
+    const sh = C.shape(c).keys.map(k => k % 12).sort((a, b) => a - b), want = [c % 12, (c + (c > 11 ? 3 : 4)) % 12, (c + 7) % 12].sort((a, b) => a - b); if (M === 4) same("chord " + c + " holds its three notes", sh, want); }
+  const old = new C.Climb(); old.enter(1); const went = []; for (let i = 0; i < 80; i++) { const p = old.next(); went.push(p); old.mark(p, 12, 12); }
+  is("play it all right and you reach the top", old.level === 9, old.level); is("every third phrase brings an old step back", went.filter((p, i) => i > 8 && p.back).length > 15, went.filter(p => p.back).length);
+  is("and every old step returns", new Set(went.filter(p => p.back).map(p => p.step)).size >= 8, [...new Set(went.filter(p => p.back).map(p => p.step))]);
+  const poor = new C.Climb(); poor.enter(1); for (let i = 0; i < 20; i++) poor.mark(poor.next(), 3, 12); is("play it wrong and the page stays on the first step", poor.level === 0, poor.level);
+  const c2 = new C.Climb(); c2.enter(1); for (let i = 0; i < 12; i++) c2.mark(c2.next(), 12, 12); const top = c2.level; for (let i = 0; i < 12 && c2.level >= top; i++) c2.mark({ step: C.STEPS[c2.level], back: false }, 1, 12); is("a step that is too hard gives way to the one before", c2.level < top, [top, c2.level]);
+  const back = new C.Climb(JSON.parse(JSON.stringify(old.save(3)))); same("what you learnt is there the next day", back.enter(3), 9);
+  const sure = old.still("beat"); old.enter(20); is("and fades while you are away", old.still("beat") < sure && old.still("beat") > 0.5, [sure, old.still("beat")]);
+  is("the step that returns is the least sure one", (() => { const k = new C.Climb(); k.enter(1); for (let i = 0; i < 30; i++) k.mark(k.next(), 12, 12); const o = C.STEPS.slice(0, k.level).filter(s => k.know[s].seen >= 0); k.since = 2; const p = k.next(); return p.back && o.every(s => C.bits(k.still(s)) <= C.bits(k.still(p.step)) + 1e-12); })());
+  same("the round of a song is found", C.loop(chart.bars), { bars: 4, chords: [0, 7, 21, 5] });
+}
+group("slowed down, a recording keeps its pitch");
+{
+  const sr = 22050, x = Float32Array.from({ length: sr * 4 }, (_, i) => 0.5 * Math.sin(2 * Math.PI * 440 * i / sr)), near = (z, f) => { let s = 0, c = 0; const m = Math.round(sr * 0.1); for (let o = sr; o + m < z.length - sr; o += m, c++) { let a = 0, b = 0; for (let i = 0; i < m; i++) { const w = 0.5 - 0.5 * Math.cos(2 * Math.PI * i / m); a += w * z[o + i] * Math.cos(2 * Math.PI * f * i / sr); b += w * z[o + i] * Math.sin(2 * Math.PI * f * i / sr); } s += 4 * Math.hypot(a, b) / m; } return s / c; };
+  const same1 = new D.Stretch([x], sr, s => s).next(60)[0]; is("at full speed it is the same recording", same1.every((v, i) => Math.abs(v - (x[i] || 0)) < 1e-3)); const slow = new D.Stretch([x], sr, s => s * 0.6).next(200)[0].subarray(0, Math.floor(sr * 4 / 0.6));
+  is("at 60% a 440 stays a 440", near(slow, 440) > 0.45 && near(slow, 264) < 0.05, [near(slow, 440), near(slow, 264)]);
+}
+
+group("opening a song, and changing your mind");
+later.push((async () => {
+  const track = () => ({ on: true, stop() { this.on = false; }, getSettings: () => ({}) }), chosen = [], said = []; let yes, started = 0, asked = null;
+  const el = {}, box = { PLAY_HEAR: H, PLAY_CLIMB: C, PLAY_SCORE: P, performance, setTimeout, Uint8Array, Float32Array, Promise, Date, Math };
+  box.window = box; box.MediaStream = function (a) { this.list = a; this.getTracks = this.getAudioTracks = () => a; };
+  box.navigator = { userAgent: "Chrome/140", mediaDevices: { getDisplayMedia: o => { asked = o; return new Promise(r => { yes = r; }); } } };
+  box.CaptureController = function () { this.setFocusBehavior = v => { if (v !== "no-focus-change") throw new TypeError(v); this.v = v; }; };
+  vm.createContext(box); ["deck.js", "follow.js"].forEach(f => vm.runInContext(fs.readFileSync(path.join(PLAY, f), "utf8").replace("typeof module", '"undefined"'), box));
+  const S = { song: null }, F = box.PLAY_FOLLOW.make({ S, t: (k, o) => { said.push(k); return k; }, $: id => el[id] = el[id] || { dataset: {} }, kept: {}, keep() {}, coach() {}, noteName: n => "n" + n, wake: async () => ({ ctx: { sampleRate: 48000 } }), choose: s => { chosen.push(s); S.song = s; }, start: () => { started++; }, paint() {}, notes() {}, span: () => 4 });
+  const sound = track(), film = track(), go = F.listen("tab"); F.close(); yes({ getAudioTracks: () => [sound], getVideoTracks: () => [film], getTracks: () => [sound, film] }); await go;
+  is("a yes that comes after you left starts nothing", !chosen.length && !started && !F.src, [chosen.length, started]); is("and lets go of the sound and the picture", !sound.on && !film.on, [sound.on, film.on]);
+  is("the page asks to stay in front, in whichever word the browser knows", asked.controller && asked.controller.v === "no-focus-change");
+  // A tune written two octaves up, over a bass: the keys must sound the notes of the file.
+  const smf = { bpm: 100, beats: 4, tracks: [{ name: "tune", notes: Array.from({ length: 32 }, (_, i) => ({ t: i, d: 1, n: 84 + [0, 4, 7, 12][i % 4], v: 0.8 })) }, { name: "bass", notes: Array.from({ length: 8 }, (_, i) => ({ t: 4 * i, d: 4, n: 36, v: 0.8 })) }] };
+  await F.midi({ smf, name: "high" }, 0); F.pin = 9; const s = F.song(F.src); same("a high tune keeps its pitch on the last step", s.notes.filter(n => n.k !== undefined).slice(0, 4).map(n => s.low + n.k), [84, 88, 91, 96]);
+})().catch(e => is("opening a song: " + e.message, false)));
+
 /* ───────── the words and the page ───────── */
 group("the words and the page");
 {
@@ -225,15 +311,15 @@ group("the words and the page");
   const en = packs.en, fr = packs.fr, holes = s => (s.match(/\{\w+\}/g) || []).sort().join();
   same("English and French hold the same lines", Object.keys(en).filter(k => !(k in fr)).concat(Object.keys(fr).filter(k => !(k in en))), []);
   same("with the same blanks", Object.keys(en).filter(k => holes(en[k]) !== holes(fr[k])), []);
-  const html = fs.readFileSync(path.join(PLAY, "index.html"), "utf8"), app = fs.readFileSync(path.join(PLAY, "app.js"), "utf8"), hub = fs.readFileSync(path.join(ROOT, "docs", "i18n.js"), "utf8");
-  const asked = [...html.matchAll(/data-i18n(?:-\w+)?="(\w+)"/g)].map(m => m[1]).concat([...app.matchAll(/"(play[A-Z]\w*)"/g)].map(m => m[1]));
+  const html = fs.readFileSync(path.join(PLAY, "index.html"), "utf8"), app = fs.readFileSync(path.join(PLAY, "app.js"), "utf8"), hub = fs.readFileSync(path.join(ROOT, "docs", "i18n.js"), "utf8"), follow = fs.readFileSync(path.join(PLAY, "follow.js"), "utf8");
+  const asked = [...html.matchAll(/data-i18n(?:-\w+)?="(\w+)"/g)].map(m => m[1]).concat([...(app + follow).matchAll(/"(play[A-Z]\w*)"/g)].map(m => m[1]));
   same("every line asked for exists", [...new Set(asked)].filter(k => !(k in en) && !hub.includes(k + ":") && !/_$|^playPad$|^playDot$/.test(k)), []);
+  C.STEPS.forEach(s => is("step " + s + " has a name and a tip", en["playStep_" + s] && en["playHow_" + s], Object.keys(en).filter(k => k.endsWith("_" + s))));
   P.SONGS.forEach(s => is(s.id + " has a name and a tip", en["playSong_" + s.id] && en["playTip_" + s.id]));
   const pin = JSON.parse(fs.readFileSync(path.join(ROOT, "piano", "palette_allowlist.json"), "utf8")).pitch_crayons, mine = JSON.parse(/var CRAYONS = (\[\[.*?\]\]);/.exec(app)[1]);
   same("the twelve crayons are Piano-crayon's", mine, ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"].map(k => pin[k].rgb));
-  ["midi.js", "score.js", "sound.js", "stage.js", "app.js", "words.js", "play.css", "keys.webp", "pads.webp"].forEach(f => is("the page loads " + f, html.includes('"' + f + '"') && fs.existsSync(path.join(PLAY, f))));
-  is("nothing is fetched from anywhere else", ![html, app, fs.readFileSync(path.join(PLAY, "sound.js"), "utf8")].some(s => /fetch\(|XMLHttpRequest|sendBeacon|<script[^>]+https?:/.test(s)));
+  ["midi.js", "score.js", "sound.js", "stage.js", "hear.js", "climb.js", "deck.js", "follow.js", "app.js", "words.js", "play.css", "keys.webp", "pads.webp"].forEach(f => is("the page loads " + f, html.includes('"' + f + '"') && fs.existsSync(path.join(PLAY, f))));
+  is("nothing is fetched from anywhere else", ![html, app, follow, fs.readFileSync(path.join(PLAY, "sound.js"), "utf8")].some(s => /fetch\(|XMLHttpRequest|sendBeacon|<script[^>]+https?:/.test(s)));
 }
 
-console.log("\nplay-along self-test: " + good + " passed, " + bad + " failed");
-process.exit(bad ? 1 : 0);
+Promise.all(later).then(() => { console.log("\nplay-along self-test: " + good + " passed, " + bad + " failed"); process.exit(bad ? 1 : 0); });
