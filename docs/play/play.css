@@ -68,9 +68,19 @@ kbd { display: none; padding: 5px 8px; border: 1px solid color-mix(in srgb, var(
 .hud .hot dd { font-size: 1.75rem; line-height: 0.8; }
 
 /* While a song runs: one step down or up, and the last word on its beat. */
-.steer { position: absolute; z-index: 3; top: 104px; left: var(--side); right: var(--side); display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; pointer-events: none; }
+.over { position: absolute; z-index: 3; top: 104px; left: var(--side); right: var(--side); pointer-events: none; }
+.steer { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; }
 .steer .segments { pointer-events: auto; }
 .stage:not([data-shelf="any"]) .steer, .stage[data-mode="listen"] .steer, .stage[data-hears="no"] .steer, .stage[data-hears="no"] .hud .reads, .stage:not([data-live="on"]) .caught { display: none; }
+/* Keys that light nothing must never be a riddle: as long as no MPK is heard, the road says so. Once you play by hand, it lets you be. */
+.off { display: flex; justify-content: center; margin-top: 8px; }
+.off p { display: flex; align-items: center; gap: 12px; min-height: 58px; padding: 6px 6px 6px 16px; border: 1px solid var(--state-warn); border-radius: var(--r-lg); background: color-mix(in srgb, var(--ground) 88%, transparent); pointer-events: auto; }
+.off b { padding-right: 4px; white-space: nowrap; font: var(--fw-700) 1rem/1.25 var(--font-display); letter-spacing: -0.01em; }
+.off p { max-width: 100%; }
+.off[data-told="yes"] p { max-width: min(640px, 100%); }
+.off[data-told="yes"] b { min-width: 0; white-space: normal; font: var(--fw-600) var(--fs-sm)/1.4 var(--font-body); letter-spacing: 0; }
+.off .act { flex: none; }
+.stage[data-mpk="on"] .off, .stage[data-hand="yes"] .off { display: none; }
 .hearing { position: absolute; z-index: 2; inset: 0 0 var(--keys); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; padding: 0 var(--side); text-align: center; pointer-events: none; }
 .hearing .display { font-size: clamp(2.125rem, min(6.4vw, 8vh), 4.75rem); line-height: 1; }
 [hidden] { display: none !important; }
@@ -103,12 +113,17 @@ kbd { display: none; padding: 5px 8px; border: 1px solid color-mix(in srgb, var(
 .stone[aria-pressed="true"]::after { content: ""; position: absolute; inset: -4px; border: 1.5px solid var(--fg); border-radius: 50%; }
 .how { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
 .console .coach { font: var(--fw-600) 1rem/1.4 var(--font-body); color: var(--fg); min-height: 1.4em; margin-top: -4px; }
-.plug { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 8px 12px; }
+.plug { order: 1; display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 8px 12px; }
 .plug p { max-width: min(62ch, calc(100% - 28px)); font-size: var(--fs-sm); line-height: 1.45; color: var(--prose); }
+.filesay { order: 2; }
+/* Where the MPK can never get through, that is the first thing to know: above the Play button, not under it. */
+.plug[data-state="never"] { order: 0; flex-wrap: nowrap; gap: 14px 18px; max-width: 860px; padding: 14px 18px; border: 1px solid var(--state-warn); border-radius: var(--r-lg); background: color-mix(in srgb, var(--ground) 82%, transparent); text-align: left; }
+.plug[data-state="never"] p { flex: 1; }
+.plug b { display: block; margin-bottom: 3px; font: var(--fw-700) 1.125rem/1.25 var(--font-display); letter-spacing: -0.01em; color: var(--fg); }
 .lamp { width: 9px; height: 9px; border-radius: var(--r-pill); border: 2px solid var(--fg-muted); flex: none; }
 .plug[data-state="on"] .lamp { background: var(--state-pass); border-color: var(--state-pass); box-shadow: var(--glow-mint-hard); }
-.plug[data-state="no"] .lamp { background: var(--state-warn); border-color: var(--state-warn); }
-.plug[data-state="on"] .act, .plug[data-state="never"] .act { display: none; }
+.plug[data-state="no"] .lamp, .plug[data-state="never"] .lamp, .off .lamp { background: var(--state-warn); border-color: var(--state-warn); }
+.plug[data-state="on"] .act, .plug[data-state="never"] #connect { display: none; }
 #partBox { display: inline-flex; align-items: center; gap: 12px; }
 #partBox select { min-height: 44px; max-width: 60vw; padding: 6px 12px; border: 1px solid var(--rule); border-radius: var(--r-md); background: var(--ground); color: var(--fg); font: inherit; }
 .filesay:empty { display: none; }
@@ -197,8 +212,10 @@ figure .sig { margin-left: auto; width: 40px; height: 30px; }
   .stage[data-shelf="any"] .hud .reads > * { margin-left: 14px; }
   .hud .any dd { font-size: 1.5rem; }
   .stage[data-shelf="any"] .hud .hot { display: none; }
-  .steer { top: 92px; }
+  .over { top: 92px; }
   #shelf { top: 62px; }
+  #copy, .stage[data-mpk="never"] #offDo { display: none; } /* the way out is a computer: an address copied here stays here */
+  .off b { font-size: 0.9375rem; white-space: normal; } .stage[data-mpk="never"] .off p { min-height: 48px; padding-right: 16px; }
   #fix { order: 1; }
   .stage .console { padding-top: 112px; }
   .stage[data-shelf="any"][data-song="no"] .path, .stage[data-shelf="any"][data-song="no"] #tip { display: none; }
@@ -213,5 +230,6 @@ figure .sig { margin-left: auto; width: 40px; height: 30px; }
   .go { min-height: 54px; }
   .segments button { padding-inline: 9px; min-width: 36px; }
 }
+@media (max-height: 860px) { .stage[data-mpk="never"][data-shelf="tunes"] #tip { display: none; } } /* room for the one line that matters more */
 @media (max-height: 760px) { .console .prose { font-size: 0.9375rem; line-height: 1.4; } .go { min-height: 54px; } }
 @media (prefers-contrast: more) { :root { --rule: var(--fg-muted); --prose: var(--fg); } }

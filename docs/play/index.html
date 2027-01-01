@@ -61,9 +61,12 @@
       <button type="button" class="act when-ready" id="gear" aria-expanded="false" aria-controls="panel"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.6"/><circle cx="8" cy="17" r="2.6"/></svg><span data-i18n="playSettings">Settings</span></button>
     </div>
 
-    <div class="steer when-playing">
-      <div class="segments" role="group" data-i18n-label="playStep"><button type="button" id="easier" data-i18n="playEasier">Easier</button><button type="button" id="harder" data-i18n="playHarder">Harder</button></div>
-      <div class="segments caught" role="group" data-i18n-label="playBeatFix"><button type="button" id="slowBeat" data-i18n="playBeatSlow">Beat &divide; 2</button><button type="button" id="fastBeat" data-i18n="playBeatFast">Beat &times; 2</button><button type="button" id="inThree"></button><button type="button" id="oneHere" data-i18n="playOne">Bar starts here</button></div>
+    <div class="over when-playing">
+      <div class="steer">
+        <div class="segments" role="group" data-i18n-label="playStep"><button type="button" id="easier" data-i18n="playEasier">Easier</button><button type="button" id="harder" data-i18n="playHarder">Harder</button></div>
+        <div class="segments caught" role="group" data-i18n-label="playBeatFix"><button type="button" id="slowBeat" data-i18n="playBeatSlow">Beat &divide; 2</button><button type="button" id="fastBeat" data-i18n="playBeatFast">Beat &times; 2</button><button type="button" id="inThree"></button><button type="button" id="oneHere" data-i18n="playOne">Bar starts here</button></div>
+      </div>
+      <div class="off" id="off"><p><span class="lamp" aria-hidden="true"></span><b id="offT" role="status"></b><button type="button" class="act" id="offDo"></button></p></div>
     </div>
     <div class="hearing when-playing" id="hearing" hidden><p class="display" data-i18n="playHearT">Listening</p><p class="prose" id="hearS" role="status"></p></div>
 
@@ -71,6 +74,12 @@
       <nav class="path" id="path" data-i18n-label="playPath"></nav>
       <h2 class="display" id="songT"></h2>
       <p class="prose" id="tip"></p>
+      <div class="plug" id="plug" data-state="ask">
+        <span class="lamp" aria-hidden="true"></span>
+        <p role="status"><b id="plugT" hidden></b><span id="plugSay"></span></p>
+        <button type="button" class="act" id="connect" data-i18n="playConnect">Connect the MPK</button>
+        <button type="button" class="act" id="copy" hidden data-i18n="playCopy">Copy the address</button>
+      </div>
       <div class="ways" id="ways" hidden>
         <button type="button" class="way" id="wayTab"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6.5h18v12H3zM3 10h18M8 6.5V10"/><path d="M11 12.5v4l3.4-2z"/></svg><b data-i18n="playWayTab">Playing on this computer</b><small data-i18n="playWayTabS"></small></button>
         <button type="button" class="way" id="wayRoom"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5a3 3 0 0 1 6 0v6a3 3 0 0 1-6 0zM5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/></svg><b data-i18n="playWayRoom">Playing in the room</b><small data-i18n="playWayRoomS"></small></button>
@@ -99,11 +108,6 @@
         <button type="button" class="act" id="other" hidden data-i18n="playOther">Another song</button>
       </div>
       <p class="coach" id="coach" role="status"></p>
-      <div class="plug" id="plug" data-state="ask">
-        <span class="lamp" aria-hidden="true"></span>
-        <p id="plugSay" role="status"></p>
-        <button type="button" class="act" id="connect" data-i18n="playConnect">Connect the MPK</button>
-      </div>
       <p class="filesay" id="fileSay" role="status"></p>
       <input type="file" id="file" accept=".mid,.midi,audio/*,video/mp4,.m4a,.flac" tabindex="-1" aria-hidden="true">
     </section>
