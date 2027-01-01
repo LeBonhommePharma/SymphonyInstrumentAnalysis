@@ -85,7 +85,7 @@
   /* ───────── What you have, and what comes next ───────── */
   function fresh() { return { right: 0, all: 0, seen: -1, hold: 3 }; } // notes right and played, when it was last played, phrases it keeps
   /** saved: what an earlier visit left, or nothing. */
-  function Climb(saved) { saved = saved || {}; this.clock = saved.clock || 0; this.day = saved.day || 0; this.know = {}; var me = this; STEPS.forEach(function (s) { var k = saved.know && saved.know[s]; me.know[s] = k ? { right: k.right, all: k.all, seen: k.seen, hold: k.hold } : fresh(); }); this.level = 0; this.since = 0; this.pin = false; }
+  function Climb(saved) { saved = saved || {}; this.clock = saved.clock || 0; this.day = saved.day || 0; this.know = {}; var me = this; STEPS.forEach(function (s) { var k = saved.know && saved.know[s]; me.know[s] = k ? { right: k.right, all: k.all, seen: k.seen, hold: k.hold } : fresh(); }); this.level = 0; this.since = 0; this.pin = false; this.steps = null; }
   Climb.prototype.save = function (day) { return { clock: this.clock, day: day === undefined ? this.day : day, know: JSON.parse(JSON.stringify(this.know)) }; };
   /** How likely the next note of this step is right, as far as the last times tell. Never 0 or 1. */
   Climb.prototype.got = function (s) { var k = this.know[s]; return (k.right + 1) / (k.all + 2); };
@@ -93,15 +93,19 @@
   Climb.prototype.still = function (s) { var k = this.know[s]; if (k.seen < 0) return 0.5; return 0.5 + (this.got(s) - 0.5) * Math.pow(2, -(this.clock - k.seen) / k.hold); };
   function bits(p) { return p <= 0 || p >= 1 ? 0 : -p * Math.log2(p) - (1 - p) * Math.log2(1 - p); }
   Climb.prototype.sure = function (s) { return this.got(s) >= 0.8; };
-  /** A new song starts at the first step you don't have yet. A step you point at stays until you let go of it. A few days away count as a few phrases. */
-  Climb.prototype.enter = function (day, at) {
+  /** The next step up (d 1) or down (-1) from step i that this song can teach, or i itself. */
+  Climb.prototype.toward = function (i, d) { for (var k = i + d; k >= 0 && k < STEPS.length; k += d) if (this.fits(STEPS[k])) return k; return i; };
+  Climb.prototype.fits = function (s) { return !this.steps || this.steps.indexOf(s) >= 0; };
+  /** A new song starts at the first step you don't have yet. A step you point at stays until you let go of it. A few days away count as a few phrases. steps: the ones this song can teach, when it is not all of them. */
+  Climb.prototype.enter = function (day, at, steps) {
+    this.steps = steps || null;
     if (this.day && day > this.day) this.clock += Math.min(30, 2 * (day - this.day)); this.day = day; this.since = 0;
-    var me = this; this.pin = at !== undefined; if (this.pin) this.level = at; else { this.level = 0; while (this.level < STEPS.length - 1 && me.sure(STEPS[me.level])) this.level++; }
+    var me = this; this.pin = at !== undefined; if (this.pin) this.level = at; else { this.level = this.toward(-1, 1); while (me.sure(STEPS[me.level]) && me.toward(me.level, 1) !== me.level) this.level = this.toward(this.level, 1); }
     return this.level;
   };
   /** The step of the next phrase: { step, back } where back says an old one returned. Calling it moves the plan on. */
   Climb.prototype.next = function () {
-    var me = this, old = STEPS.slice(0, this.level).filter(function (s) { return me.know[s].seen >= 0; });
+    var me = this, old = STEPS.slice(0, this.level).filter(function (s) { return me.know[s].seen >= 0 && me.fits(s); });
     this.since++; if (!this.pin && this.since % 3 === 0 && old.length) { var pick = old.reduce(function (a, b) { return bits(me.still(b)) > bits(me.still(a)) ? b : a; }); return { step: pick, back: true }; }
     return { step: STEPS[this.level], back: false };
   };
@@ -110,11 +114,9 @@
     if (!all) return 0; var k = this.know[plan.step], w = Math.min(1, 12 / all), part = right / all; k.right = 0.6 * k.right + w * right; k.all = 0.6 * k.all + w * all;
     this.clock++; if (plan.back || k.seen >= 0) k.hold = part >= 0.85 ? Math.min(64, k.hold * (plan.back ? 2 : 1.25)) : Math.max(2, k.hold / 2); k.seen = this.clock;
     if (this.pin || plan.back || plan.step !== STEPS[this.level]) return 0;
-    if (this.sure(plan.step) && this.level < STEPS.length - 1) { this.level++; return 1; }
-    if (part < 0.5 && this.got(plan.step) < 0.5 && this.level) { this.level--; return -1; }
-    return 0;
+    var d = this.sure(plan.step) ? 1 : part < 0.5 && this.got(plan.step) < 0.5 ? -1 : 0, to = d ? this.toward(this.level, d) : this.level; if (to === this.level) return 0; this.level = to; return d;
   };
-  Climb.prototype.copy = function () { var c = new Climb(this.save()); c.level = this.level; c.since = this.since; c.pin = this.pin; return c; };
+  Climb.prototype.copy = function () { var c = new Climb(this.save()); c.level = this.level; c.since = this.since; c.pin = this.pin; c.steps = this.steps; return c; };
   /** The road ahead if every phrase goes well, after the one that is planned now: what the page lays out before you get there. */
   Climb.prototype.ahead = function (now, n) { var c = this.copy(), out = []; for (var i = 0; i < n; i++) { c.mark(now, 12, 12); now = c.next(); out.push(now); } return out; };
 

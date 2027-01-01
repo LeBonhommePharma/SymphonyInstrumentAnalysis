@@ -174,7 +174,7 @@ group("MIDI files");
   same("a maker's own message is stepped over, whole", P.parseSmf(sysex).tracks[0].notes.map(n => [n.t, n.d, n.n]), [[0, 1, 60]]);
   is("folding keeps the note's name", s.notes.every((n, i) => (n.k + s.low) % 12 === [64, 95, 40][i] % 12));
   same("a drum part goes to the pads", P.fromSmf(f, 1, "x").notes.map(n => n.p), [0, 1]);
-  [[], [1, 2, 3], [...file].slice(0, 40), str("MThd")].forEach((b, i) => is("damaged file " + i + " is refused", (() => { try { P.parseSmf(Uint8Array.from(b)); return false; } catch (e) { return !!e.message; } })()));
+  [[], [1, 2, 3], [...file].slice(0, 40), str("MThd")].forEach((b, i) => is("damaged file " + i + " is refused, in words the page has", (() => { try { P.parseSmf(Uint8Array.from(b)); return false; } catch (e) { return /^playSmf/.test(e.why); } })()));
 }
 
 /* ───────── the sound ───────── */
@@ -296,6 +296,7 @@ same("the ten steps, easy first", C.STEPS, ["beat", "root", "drum", "bass", "two
 }
 group("stopping in the middle");
 {
+  { const w = P.finish({ id: "x", bpm: 60, beats: 4, low: 48, notes: [16, 17].map(t => ({ t, d: 1, k: 0 })), auto: [], length: 24 }), k = new P.Take(w, "time", 1); [1, 2, 3].forEach(t => k.hit(5, t)); k.hit(0, 16); k.hit(0, 17); k.pass(99); const r = P.reading(k); is("bars with nothing to play are not offered for practice", r.worst === null || w.notes.some(n => n.t >= 4 * r.worst[0] && n.t < 4 * r.worst[1]), r.worst); }
   const song = list => P.finish({ id: "x", bpm: 60, beats: 4, low: 48, notes: list, auto: [], length: 16 }), tri = t => [0, 4, 7].map(k => ({ t, d: 1, k }));
   const w = song([...tri(0), ...tri(4), ...tri(8)]), a = new P.Take(w, "wait", 1); [0, 4, 7, 0].forEach(k => a.hit(k, 0)); P.cut(w, a, 4);
   is("a chord half found keeps the key you found", a.notes.length === 4 && a.groups.length === 2 && P.reading(a).right === 1 && w.bars === 2, [a.notes.length, a.groups.length, w.bars]);
@@ -335,16 +336,33 @@ group("a loop of two bars");
   const q = page({}); q.F.pin = undefined; const s = q.F.song(known(4, 100, 64)); q.A.choose(s); const at = q.F.runs.findIndex((r, i) => i && r.plan.step !== q.F.runs[0].plan.step), bar = q.F.runs[at].bar; q.A.choose(s, [bar, bar + 2]);
   same("shows the step it was cut from, every time round", [0, 7, 8, 20, 31].map(b => q.F.runAt(b).plan.step), Array(5).fill(q.F.runs[at].plan.step)); same("and its chords", [0, 4, 8, 12].map(b => q.F.chordAt(b).c), [0, 1, 0, 1].map(i => s.follow.chart.bars[bar + i][0].c));
 }
+/** A live song, a frame for every 1024 samples. right(note): it is hit. hidden: sound comes in, no frame is drawn. */
+function stream(s) {
+  const q = page({}), { F, S } = q, src = { kind: "tab", name: "x", live: new H.Live(SR), second: ms => ms / 1000 }, L = src.live, tried = new Set(); q.A.choose(F.song(src)); S.take = new P.Take(S.song, "time", 1); const r = S.run = { mode: "time", pos: -1, spb: 0.6, last: 0 }; let sec = 0;
+  const count = st => S.take.notes.filter(n => n.state === st).length, me = { F, S, L, r, on: false, marks: [], count, feed(x, right, until, hidden) {
+    for (let i = 0; i + 1024 <= x.length; i += 1024) { L.push(x.subarray(i, i + 1024)); sec += 1024 / SR; if (hidden) continue; me.on = F.live(r, sec * 1000); if (!me.on) continue;
+      S.take.notes.forEach(n => { if (!n.state && !tried.has(n) && r.pos >= n.t && (r.pos - n.t) * r.spb < 0.2) { tried.add(n); if (right && right(n)) { S.take.hit(n.lane, n.t); n.sec = L.pos(sec) - r.pos + sec - (r.pos - n.t) * r.spb; } } }); S.take.pass(r.pos); if (until && until()) return i + 1024; }
+    return x.length; }, one() { F.one(sec * 1000); } };
+  const mark = F.climb.mark; F.climb.mark = function (plan, a, b) { me.marks.push([plan.step, a, b]); return mark.call(this, plan, a, b); }; return me;
+}
 group("following a song that stops and starts");
+const tune = TUNES[1], forty = (() => { const from = Math.round(tune.lead * SR), len = Math.round(16 * 4 * tune.spb * SR), x = new Float32Array(from + 3 * len); x.set(tune.x.subarray(0, from + len)); x.set(tune.x.subarray(from, from + len), from + len); x.set(tune.x.subarray(from, from + len), from + 2 * len); return x; })(); // the same round for a minute and a half
 {
-  const q = page({}), { F, S } = q, s = TUNES[1], src = { kind: "tab", name: "x", live: new H.Live(SR), second: ms => ms / 1000 }, L = src.live; q.A.choose(F.song(src)); S.take = new P.Take(S.song, "time", 1); const r = S.run = { mode: "time", pos: -1, spb: 0.6, last: 0 }; let sec = 0, on = false; const log = [];
-  const feed = (x, each) => { for (let i = 0; i + 1024 <= x.length; i += 1024) { L.push(x.subarray(i, i + 1024)); sec += 1024 / SR; on = F.live(r, sec * 1000); if (on) S.take.pass(r.pos); if (each) each(); } };
-  feed(s.x.subarray(0, 14 * SR), () => { if (on) S.take.notes.forEach(n => { if (!n.state && Math.abs(n.t - r.pos) < 0.1) S.take.hit(n.lane, n.t); }); }); is("locked, and hits land", r.locked && S.take.notes.filter(n => n.state === "hit").length > 8, S.take.notes.map(n => n.state).join());
-  const hits = S.take.notes.filter(n => n.state === "hit").length, missed = () => S.take.notes.filter(n => n.state === "missed").length, before = missed(); feed(new Float32Array(SR * 8)); is("nothing is missed while the song is silent", !on && missed() === before && S.take.notes.every(n => n.state), [before, missed(), S.take.notes.length]); is("what was played stays", S.take.notes.filter(n => n.state === "hit").length === hits);
-  let threw = ""; try { F.turn(1); F.fold(2); F.turn(1); is("no song is kept while the beat is looked for", F.keep() === null); } catch (e) { threw = e.message; } same("harder, easier and Stop work while it listens", threw, "");
-  feed(s.x.subarray(0, 4 * SR)); is("and while the next one starts", !on && missed() === before, [before, missed()]); feed(s.x.subarray(4 * SR, 25 * SR), () => { if (on) S.take.notes.forEach(n => { if (!n.state && Math.abs(n.t - r.pos) < 0.1) S.take.hit(n.lane, n.t); }); }); is("then the road goes on, on the step that was asked for", on && F.climb.level >= 2 && S.take.notes.filter(n => n.state === "hit").length > hits && missed() - before < 3, [F.climb.level, missed() - before]);
-  const kept = F.keep(); is("the song that is kept holds only what was heard", kept && kept.bars.length * kept.beats * kept.spb < 24 && kept.bars.every(b => s.round.includes(b[0][2])), kept && [kept.bars.length, kept.bars.map(b => b[0][2])]);
-  const t0 = S.take.notes.length; L.push(s.x.subarray(0, 1024)); sec += 20; on = F.live(r, sec * 1000); S.take.pass(r.pos); is("leaving the page for its tab misses nothing either", S.take.notes.filter(n => n.state === "missed").length === missed() && missed() - before < 3, [t0, missed()]);
+  const q = stream(tune), { F, S, L, r } = q, due = () => S.take.notes.some(n => !n.state && (n.t - r.pos) * r.spb > 0.3 && (n.t - r.pos) * r.spb < 1); let at = q.feed(forty, () => true, () => r.pos > 24 && due());
+  is("locked, and hits land", r.locked && q.count("hit") > 8, [q.count("hit"), at / SR]); const hits = q.count("hit"), before = q.count("missed"); q.feed(new Float32Array(SR * 1.4)); const wrong = q.count("missed"); q.feed(new Float32Array(SR * 6));
+  is("notes come due in the first second of a silence", wrong > before, [before, wrong]); is("and none of them stays missed, nor any after", !q.on && q.count("missed") === before && S.take.notes.every(n => n.state), [before, wrong, q.count("missed")]); is("what was played stays", q.count("hit") === hits);
+  let threw = ""; const lv = F.climb.level; try { F.turn(-1); F.turn(1); F.turn(1); F.fold(2); F.turn(1); is("no song is kept while the beat is looked for", F.keep() === null); } catch (e) { threw = e.message; } same("easier and harder work while it listens", [threw, F.climb.level], ["", Math.max(0, lv - 1) + 3]);
+  q.feed(tune.x.subarray(0, 4 * SR), () => true); is("nothing is missed while the next one starts", !q.on && q.count("missed") === before, [before, q.count("missed")]); q.feed(tune.x.subarray(4 * SR, 25 * SR), () => true); is("then the road goes on, on the step that was asked for", q.on && F.climb.level >= Math.max(0, lv - 1) + 2 && q.count("hit") > hits && q.count("missed") === before, [F.climb.level, q.count("missed"), before]);
+  const kept = F.keep(); is("the song that is kept holds only what was heard", kept && kept.bars.length * kept.beats * kept.spb < 24 && kept.bars.every(b => tune.round.includes(b[0][2])), kept && [kept.bars.length, kept.bars.map(b => b[0][2])]);
+}
+{ // the bar moved by hand, one beat on: what was played stays where it sounded, and a phrase that was over is graded then
+  const q = stream(tune), { F, S, L, r } = q, M = 4; q.feed(forty, () => true, () => F.shut < F.runs.length && r.pos > 30 && r.pos >= (F.runs[F.shut].bar + C.PHRASE) * M + 1 && Math.floor(r.pos) % M === 2); const was = S.take.notes.filter(n => n.state === "hit").map(n => n.t), marks = q.marks.length, shift = r.shift, g = L.G.map(H.most);
+  q.one(); const d = L.shifted - r.shift; F.live(r, r.last + 16); same("judged notes move with the count", S.take.notes.filter(n => n.state === "hit").map(n => n.t), was.map(t => t + d)); is("the count did move", d !== 0 && S.song.notes.every((n, i) => n.t === S.take.notes[i].t && n.i === i), d); same("the phrase before it is graded, once", q.marks.length, marks + 1); same("and the chords move with it", L.G.slice(0, 12).map(H.most), g.slice(-d, 12 - d));
+  const K = new H.Live(SR); K.beats = 4; K.at = { t: 0, k: 0, spb: 1, slip: 0, made: 0 }; K.G = Array.from({ length: 40 }, () => new Float64Array(25)); K.known = 20; K.one(2); same("what was not heard is known to be fewer beats away", [K.G.length, K.known], [38, 18]);
+}
+{ // off to the song's own tab, and back
+  const half = (() => { let i = 0; return () => i++ % 2 === 0; }), share = q => q.count("hit") / (q.count("hit") + q.count("missed")), a = stream(tune), b = stream(tune); [a, b].forEach(q => q.feed(forty.subarray(0, 32 * SR), half())); const was = share(a); a.feed(forty.subarray(32 * SR, 35 * SR), null, null, true); a.feed(new Float32Array(20 * SR), null, null, true); a.feed(new Float32Array(SR)); is("misses from before you left stay misses, if the song was paused meanwhile", Math.abs(share(a) - was) < 0.05, [was, share(a)]);
+  const m = b.count("missed"), ahead = b.S.take.notes.filter(n => !n.state).length; b.feed(forty.subarray(32 * SR, 40 * SR), null, null, true); b.feed(forty.subarray(40 * SR, 41 * SR), () => true); is("nothing is missed while you were away", b.on && ahead > 1 && b.count("missed") === m, [m, ahead, b.count("missed")]); b.feed(forty.subarray(41 * SR, 90 * SR), null, null, true); b.feed(forty.subarray(90 * SR), () => true); is("nor in a longer while", b.on && b.count("missed") === m, [m, b.count("missed")]); const kept = b.F.keep(); is("and no bar is kept that nobody heard", b.L.known > 0 && kept && kept.bars.every((x, i, all) => !i || x[0][2] !== all[i - 1][0][2]), kept && [b.L.known, kept.bars.map(x => x[0][2]).join(" ")]);
 }
 
 group("opening a song, and changing your mind");
@@ -366,7 +384,8 @@ later.push((async () => {
   F.pin = undefined; await F.midi({ smf: wide, name: "wide" }, 0); same("a file plays from its first bar to its last", [S.song.length, S.song.bars, F.chart.bars.length], [64, 16, 16]); same("the picked part sounds as it was written", S.song.auto.filter(n => n.t >= 16 && n.t < 20 && n.v === 0.5).map(n => n.n).sort((a, b) => a - b), [40, 52, 64, 88, 91]);
   F.pin = 9; same("and comes in where the file has it", [...new Set(F.song(F.src).notes.map(n => n.t))], [16, 18]);
   const beat = { bpm: 100, beats: 4, tracks: [{ name: "kit", drums: true, notes: at(Array.from({ length: 32 }, (_, i) => [i / 2, 0.2, [36, 42, 38, 42][i % 4]])) }] }; F.pin = undefined; await F.midi({ smf: beat, name: "beat" });
-  is("a file of drums alone opens on its own part", S.song && S.song.title === "beat" && S.song.bars === 4, S.song && S.song.bars); same("for the pads", S.song && S.song.notes.slice(0, 4).map(n => n.p), [0, 2, 1, 2]); is("and is not told it is in a key", F.about(F.src) === "playAboutDrums"); await F.midi({ smf, name: "high" }, 0); is("the next song climbs again", F.pin === undefined, F.pin);
+  is("a file of drums alone opens", S.song && S.song.title === "beat" && S.song.bars === 4, S.song && S.song.bars); is("and is not told it is in a key", F.about(F.src) === "playAboutDrums"); F.point(9); same("its last step is its own part", S.song.notes.slice(0, 4).map(n => n.p), [0, 2, 1, 2]);
+  const long = { ...beat, tracks: [{ ...beat.tracks[0], notes: at(Array.from({ length: 512 }, (_, i) => [i / 2, 0.2, [36, 42, 38, 42][i % 4]])) }] }; F.pin = undefined; F.close(); F.point(1); await F.midi({ smf: long, name: "beat" }); is("a step it cannot teach is let go of", F.pin === undefined && F.climb.level === 0, [F.pin, F.climb.level]); const went = [...new Set(perform(q, () => true).map(p => p.step))]; same("it climbs the steps that need no chord", [went, F.climb.level], [["beat", "drum", "line"], 9]); same("and says nothing about tunes you can play", F.climb.know.line.all, 0); await F.midi({ smf, name: "high" }, 0); same("the next song has all its steps again", [F.pin, F.climb.level], [undefined, 1]);
 })().catch(e => is("opening a song: " + e.stack, false)));
 
 /* ───────── the words and the page ───────── */
@@ -377,7 +396,7 @@ group("the words and the page");
   same("English and French hold the same lines", Object.keys(en).filter(k => !(k in fr)).concat(Object.keys(fr).filter(k => !(k in en))), []);
   same("with the same blanks", Object.keys(en).filter(k => holes(en[k]) !== holes(fr[k])), []);
   const html = fs.readFileSync(path.join(PLAY, "index.html"), "utf8"), app = fs.readFileSync(path.join(PLAY, "app.js"), "utf8"), hub = fs.readFileSync(path.join(ROOT, "docs", "i18n.js"), "utf8"), follow = fs.readFileSync(path.join(PLAY, "follow.js"), "utf8");
-  const asked = [...html.matchAll(/data-i18n(?:-\w+)?="(\w+)"/g)].map(m => m[1]).concat([...(app + follow).matchAll(/"(play[A-Z]\w*)"/g)].map(m => m[1]));
+  const asked = [...html.matchAll(/data-i18n(?:-\w+)?="(\w+)"/g)].map(m => m[1]).concat([...(app + follow + fs.readFileSync(path.join(PLAY, "score.js"), "utf8")).matchAll(/"(play[A-Z]\w*)"/g)].map(m => m[1]));
   same("every line asked for exists", [...new Set(asked)].filter(k => !(k in en) && !hub.includes(k + ":") && !/_$|^playPad$|^playDot$/.test(k)), []);
   C.STEPS.forEach(s => is("step " + s + " has a name and a tip", en["playStep_" + s] && en["playHow_" + s], Object.keys(en).filter(k => k.endsWith("_" + s))));
   P.SONGS.forEach(s => is(s.id + " has a name and a tip", en["playSong_" + s.id] && en["playTip_" + s.id]));

@@ -334,10 +334,10 @@
   /** Beat n of this reading is beat k from now on. back: the beat stays and only its number goes down by so many, so what was heard before moves along. Otherwise nobody can say where it belongs, and it is let go of. */
   Live.prototype.lock = function (r, k, now, back) {
     var n = r.times.length - 1; this.at = { t: r.times[n], k: k, spb: r.spb, slip: 0, made: now }; this.beats = r.beats;
-    if (back === undefined) { this.G = []; this.known = Infinity; } else { this.G = this.G.slice(back); this.known = Math.max(0, this.known - back); }
+    if (back === undefined) { this.G = []; this.known = 0; } else { this.G = this.G.slice(back); this.known = Math.max(0, this.known - back); }
     this.keep(r, k - n);
   };
-  Live.prototype.keep = function (r, from) { for (var i = 0; i < r.chords.length; i++) if (from + i >= 0) this.G[from + i] = r.chords[i]; this.known = Math.min(this.known, Math.max(0, from)); this.G.length = Math.max(0, from + r.chords.length); for (i = 0; i < this.G.length; i++) if (!this.G[i]) this.G[i] = r.like; this.key = r.key; this.like = r.like; this.rhythm = r.rhythm; this.bpm = 60 / this.at.spb; this.even = r.even; };
+  Live.prototype.keep = function (r, from) { var at = Math.max(0, from); this.known = at > this.G.length ? at : Math.min(this.known, at); for (var i = 0; i < r.chords.length; i++) if (from + i >= 0) this.G[from + i] = r.chords[i]; this.G.length = Math.max(0, from + r.chords.length); for (i = 0; i < this.G.length; i++) if (!this.G[i]) this.G[i] = r.like; this.key = r.key; this.like = r.like; this.rhythm = r.rhythm; this.bpm = 60 / this.at.spb; this.even = r.even; };
   /** The person's word on the beat: q 2 counts half as fast, 0.5 twice as fast. */
   Live.prototype.fold = function (q) { if (this.at) this.anew(this.at.spb * q, this.count); };
   /** The person's word on the bar: three beats or four. The beat is looked for again, because a waltz heard in four has the wrong one too. */

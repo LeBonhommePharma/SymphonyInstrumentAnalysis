@@ -86,7 +86,8 @@ kbd { display: none; padding: 5px 8px; border: 1px solid color-mix(in srgb, var(
 .stone svg { position: absolute; inset: 0; width: 100%; height: 100%; transform: rotate(-90deg); fill: none; }
 .stone circle { stroke: color-mix(in srgb, var(--fg-muted) 55%, transparent); stroke-width: 2; }
 .stone circle.on { stroke: var(--mint-fg); stroke-width: 3.5; }
-.stone:hover { background: var(--violet-20); color: var(--fg); }
+.stone:hover:enabled { background: var(--violet-20); color: var(--fg); }
+.stone:disabled { opacity: 0.35; cursor: default; }
 .stone[aria-current="true"] { color: var(--ground); }
 .stone[aria-current="true"]::before { content: ""; position: absolute; inset: 5px; z-index: -1; border-radius: 50%; background: var(--fg); }
 .console h2 { font-size: clamp(2.125rem, min(6.4vw, 8vh), 4.75rem); letter-spacing: -0.05em; line-height: 1; max-width: 15em; }
