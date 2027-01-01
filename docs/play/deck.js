@@ -75,7 +75,7 @@
   /** Every 2048 samples of a stream, one channel, with the audio clock at their end. Returns a function that lets go. */
   function listen(ctx, stream, got) {
     var from = ctx.createMediaStreamSource(stream), mute = ctx.createGain(); mute.gain.value = 0; mute.connect(ctx.destination); var node = null, off = false; // the silent way out keeps the browser from skipping the node
-    function close() { off = true; from.disconnect(); if (node) { node.disconnect(); if (node.port) node.port.onmessage = null; } mute.disconnect(); stream.getTracks().forEach(function (t) { t.stop(); }); }
+    function close() { if (off) return; off = true; from.disconnect(); if (node) { node.disconnect(); if (node.port) node.port.onmessage = null; } mute.disconnect(); stream.getTracks().forEach(function (t) { t.stop(); }); }
     var url = URL.createObjectURL(new Blob([TAP], { type: "text/javascript" }));
     return Promise.resolve().then(function () { return ctx.ear || (ctx.ear = ctx.audioWorklet.addModule(url)); }).then(function () { node = new AudioWorkletNode(ctx, "ear"); node.port.onmessage = function (e) { if (!off) got(e.data.x, e.data.t); }; }).catch(function () {
       node = ctx.createScriptProcessor(2048, 2, 1); node.onaudioprocess = function (e) { var b = e.inputBuffer, x = b.getChannelData(0).slice(), y = b.numberOfChannels > 1 ? b.getChannelData(1) : null; if (y) for (var i = 0; i < x.length; i++) x[i] = (x[i] + y[i]) / 2; got(x, e.playbackTime || ctx.currentTime); };

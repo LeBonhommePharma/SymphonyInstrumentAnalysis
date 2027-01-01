@@ -50,7 +50,7 @@
     for (i = 0; i < this.taps; i++) { var x = (i - m) * 0.9 / cut; this.fir[i] = cut > 1 ? (x ? Math.sin(Math.PI * x) / (Math.PI * x) : 1) * (0.54 + 0.46 * Math.cos(Math.PI * (i - m) / (m + 1))) : 1; sum += this.fir[i]; }
     for (i = 0; i < this.taps; i++) this.fir[i] /= sum;
     this.raw = new Float32Array(0); this.skip = 0; this.pcm = new Pile(1 << 16); this.gone = 0; // gone: how much of pcm has been let go
-    this.env = new Pile(); this.low = new Pile(); this.fast = 0; this.frames = []; this.fine = 0; this.level = 0; this.last = null; this.before = null;
+    this.env = new Pile(); this.low = new Pile(); this.lost = 0; this.fast = 0; this.frames = []; this.fine = 0; this.level = 0; this.last = null; this.before = null;
     var hz = this.sr / FAST, edges = [], cur = -1; // six bands to the octave, 30 Hz to 5 kHz
     for (var k = Math.max(1, Math.ceil(30 / hz)); k < FAST / 2 && k * hz < 5000; k++) { var b = Math.floor(6 * Math.log2(k * hz / 30)); if (b !== cur) { edges.push([k, k]); cur = b; } else edges[edges.length - 1][1] = k; }
     this.bands = edges; this.deep = edges.filter(function (e) { return e[1] * hz < 160; }).length;
@@ -67,6 +67,12 @@
     while (this.onsets() || this.partials());
     var old = Math.min(Math.floor(this.fast * this.sr / FPS), this.fine * FINE / 4) - this.gone; // live, a song may run for hours
     if (old > 1 << 18) { this.pcm.a.copyWithin(0, old, this.pcm.n); this.pcm.n -= old; this.gone += old; }
+  };
+  /** Let go of what was heard before second t. lost: how many onsets are gone from the front. */
+  Ear.prototype.forget = function (t) {
+    var n = Math.min(Math.floor(t * FPS) - this.lost, this.env.n), k = 0; if (n < 10 * FPS) return;
+    [this.env, this.low].forEach(function (p) { p.a.copyWithin(0, n, p.n); p.n -= n; }); this.lost += n;
+    while (k < this.frames.length && this.frames[k].t < t) k++; this.frames.splice(0, k);
   };
   /** Two windows 10 ms apart. What rises between windows is an onset. */
   Ear.prototype.onsets = function () {
@@ -103,7 +109,10 @@
     return true;
   };
 
-  /* ───────── Time: tempo, beats, bars ───────── */
+  /* ───────── Time: tempo, beats, bars ─────────
+     Three of these are generators: on a long recording they would hold the page for
+     seconds, so they stop for breath every SLICE additions. */
+  var SLICE = 4e5;
   /** Onsets above their own second, in units of their own spread. */
   function rise(a, from, to) {
     var n = to - from, out = new Float64Array(n), sum = 0, half = FPS / 2, i, v = 0;
@@ -112,11 +121,12 @@
     v = Math.sqrt(v / n) || 1; for (i = 0; i < n; i++) out[i] /= v;
     return out;
   }
+  function alike(e, mean, L) { var s = 0, n = e.length; for (var i = L; i < n; i++) s += (e[i] - mean) * (e[i - L] - mean); return s / (n - L); }
   /** Periods worth trying: a beat comes back, and so do its two, its bar and its two bars. near: the beat already locked, a little easier to keep than to leave. say: the beat the person chose, kept. count: beats a bar when the person has said so; then the bar itself is the thing that must come back. */
-  function tempos(e, near, say, count) {
+  function* tempos(e, near, say, count) {
     var lo = Math.floor(Math.min(FPS * 60 / TEMPO.hi, say ? say * 0.9 : 1e9)), hi = Math.ceil(Math.max(FPS * 60 / TEMPO.lo, say ? say * 1.1 : 0)), top = Math.min(e.length >> 1, hi * 8), r = new Float64Array(top + 2), n = e.length, L, i, mean = 0, out = [];
     for (i = 0; i < n; i++) mean += e[i] / n;
-    for (L = 0; L <= top + 1; L++) { var s = 0; for (i = L; i < n; i++) s += (e[i] - mean) * (e[i - L] - mean); r[L] = s / (n - L); }
+    var done = 0; for (L = 0; L <= top + 1; L++) { r[L] = alike(e, mean, L); if ((done += n) > SLICE) { done = 0; yield 0.15; } }
     function at(x) { if (x > top) return 0; var w = Math.max(1, Math.round(x * 0.012)), b = 0; for (var j = Math.round(x) - w; j <= Math.round(x) + w; j++) if (r[j] > b) b = r[j]; return b / (r[0] || 1); }
     var list = []; for (var x = lo; x <= hi; x += 0.5) { var z = Math.log2(FPS * 60 / x / TEMPO.mid) / TEMPO.spread, pr = Math.exp(-0.5 * z * z); if (near) pr *= 1 + 0.5 * Math.exp(-0.5 * Math.pow(Math.log2(x / near) / 0.04, 2)); if (say) pr = Math.exp(-0.5 * Math.pow(Math.log2(x / say) / 0.05, 2)); list.push({ lag: x, v: pr * (at(x) + (count ? 3 * at(count * x) : at(2 * x) + at(4 * x) + at(8 * x))), sure: at(x) }); }
     list.sort(function (a, b) { return b.v - a.v; });
@@ -124,24 +134,25 @@
     return out;
   }
   /** The chain of onsets that is both strong and even (after Ellis, 2007). */
-  function track(e, lag) {
+  function* track(e, lag) {
     var n = e.length, g = Math.max(1, lag / 32), w = Math.ceil(3 * g), s = new Float64Array(n), C = new Float64Array(n), from = new Int32Array(n), i, j, ker = [];
     for (j = -w; j <= w; j++) ker.push(Math.exp(-0.5 * j * j / g / g));
     for (i = 0; i < n; i++) for (j = -w; j <= w; j++) if (i + j >= 0 && i + j < n) s[i] += e[i + j] * ker[j + w];
     var a = Math.round(lag / 2), b = Math.round(lag * 2), cost = []; for (j = a; j <= b; j++) cost.push(-250 * Math.pow(Math.log(j / lag), 2));
-    for (i = 0; i < n; i++) { var best = 0, pick = -1; for (j = a; j <= b && j <= i; j++) { var v = C[i - j] + cost[j - a]; if (v > best) { best = v; pick = i - j; } } C[i] = s[i] + best; from[i] = pick; }
+    for (var at = 0, stride = Math.ceil(SLICE / cost.length); at < n; at += stride) { chain(at, Math.min(n, at + stride)); if (at + stride < n) yield 0.3; }
+    function chain(i, to) { for (; i < to; i++) { var best = 0, pick = -1; for (var j = a; j <= b && j <= i; j++) { var v = C[i - j] + cost[j - a]; if (v > best) { best = v; pick = i - j; } } C[i] = s[i] + best; from[i] = pick; } }
     var end = n - 1; for (i = Math.max(0, n - Math.round(lag)); i < n; i++) if (C[i] > C[end]) end = i;
     var out = []; for (i = end; i >= 0; i = from[i]) { var q = i > 0 && i < n - 1 ? s[i - 1] - 2 * s[i] + s[i + 1] : 0; out.push(i + (q < 0 ? Math.max(-0.5, Math.min(0.5, 0.5 * (s[i - 1] - s[i + 1]) / q)) : 0)); }
     var on = 0, bent = 0, all = 0; for (i = 0; i < n; i++) all += s[i] / n; out.forEach(function (b, k) { on += s[Math.round(b)] / out.length; if (k) bent += 250 * Math.pow(Math.log((out[k - 1] - b) / lag), 2) / out.length; });
     return { beats: out.reverse(), s: s, fit: all ? Math.max(0, on - bent) / all : 0 }; // how far the chain stands above the average moment
   }
   /** A machine's or a click track's beat is a straight line: use the line when it carries the onsets as well as the chain does. */
-  function straight(beats, s, lag) {
+  function* straight(beats, s, lag) {
     var n = s.length; function on(P, f) { var v = 0, k = 0; for (var t = f; t < n - 1; t += P) { var i = Math.floor(t); v += s[i] + (s[i + 1] - s[i]) * (t - i); k++; } return v / Math.max(1, k); }
     var own = 0; beats.forEach(function (b) { own += s[Math.round(b)] || 0; }); own /= Math.max(1, beats.length);
     var gaps = []; for (var i = 1; i < beats.length; i++) gaps.push(beats[i] - beats[i - 1]); gaps.sort(function (a, b) { return a - b; });
     var mid = gaps[gaps.length >> 1] || lag, best = { v: -1 }, span = Math.max(1, n / mid);
-    for (var P = mid * 0.97; P <= mid * 1.03; P += mid / span / 6) for (var f = 0; f < P; f += 1) { var v = on(P, f); if (v > best.v) best = { v: v, P: P, f: f }; }
+    var done = 0; for (var P = mid * 0.97; P <= mid * 1.03; P += mid / span / 6) { for (var f = 0; f < P; f += 1) { var v = on(P, f); if (v > best.v) best = { v: v, P: P, f: f }; } if ((done += 4 * n) > SLICE) { done = 0; yield 0.5; } }
     for (var w = 1; w > 0.05; w /= 2) [[w / span / 2, 0], [-w / span / 2, 0], [0, w / 2], [0, -w / 2]].forEach(function (d) { var v = on(best.P + d[0], best.f + d[1]); if (v > best.v && best.f + d[1] >= 0) best = { v: v, P: best.P + d[0], f: best.f + d[1] }; });
     best.own = own; return best;
   }
@@ -208,12 +219,12 @@
    * A generator, so a page can spread the work over its frames. Returns null while there is no beat yet.
    */
   function* reading(ear, o) {
-    o = o || {}; var a = Math.max(0, Math.floor((o.from || 0) * FPS)), b = Math.min(ear.env.n, Math.ceil((o.to === undefined ? 1e9 : o.to) * FPS)); if (b - a < 3 * FPS) return null;
-    var e = rise(ear.env.a, a, b), low = rise(ear.low.a, a, b); yield 0.1;
-    var tp = null, tr = null, tries = tempos(e, o.near && o.near * FPS, o.say && o.say * FPS, o.count), i, B; yield 0.2;
-    for (i = 0; i < tries.length; i++) { var go = track(e, tries[i].lag), v = tries[i].v * go.fit; if (!tp || v > tp.w) { tp = tries[i]; tp.w = v; tr = go; } yield 0.2 + 0.06 * i; }
+    o = o || {}; var gone = ear.lost, a = Math.max(gone, Math.floor((o.from || 0) * FPS)), b = Math.min(gone + ear.env.n, Math.ceil((o.to === undefined ? 1e9 : o.to) * FPS)); if (b - a < 3 * FPS) return null;
+    var e = rise(ear.env.a, a - gone, b - gone), low = rise(ear.low.a, a - gone, b - gone); yield 0.1;
+    var tp = null, tr = null, tries = yield* tempos(e, o.near && o.near * FPS, o.say && o.say * FPS, o.count), i, B; yield 0.2;
+    for (i = 0; i < tries.length; i++) { var go = yield* track(e, tries[i].lag), v = tries[i].v * go.fit; if (!tp || v > tp.w) { tp = tries[i]; tp.w = v; tr = go; } yield 0.2 + 0.06 * i; }
     if (!tp || tr.beats.length < 4) return null;
-    var line = straight(tr.beats, tr.s, tp.lag); yield 0.55;
+    var line = yield* straight(tr.beats, tr.s, tp.lag); yield 0.55;
     var even = line.v >= 0.76 * line.own;
     if (even) { B = []; for (i = line.f; i < b - a; i += line.P) B.push(i); } else B = tr.beats;
     if (B.length < 4) return null;
@@ -279,21 +290,25 @@
      Every beat the page reads the last forty seconds again. Two readings that
      agree lock the beat. After that a reading may bend the clock a little, and only
      three in a row that say otherwise may move it. Beats are counted from the first
-     bar that was heard, and bars start on multiples of `beats`. */
-  var KEEP = 40; // seconds: long enough to be sure of a bar, short enough to let go of the last song
-  function Live(sr) { this.ear = new Ear(sr); this.job = null; this.at = null; this.G = []; this.last = null; this.doubt = []; this.seen = 0; this.loud = 0; this.still = 0; this.shifted = 0; this.key = 0; this.like = null; this.rhythm = []; this.beats = 4; this.near = this.count = 0; this.hold = null; this.start = 0; }
+     bar that was heard, and bars start on multiples of `beats`. `known` is the first
+     beat of G that was heard on the count that holds now: what stands before it is a guess. */
+  var KEEP = 40, // seconds: long enough to be sure of a bar, short enough to let go of the last song
+    HUSH = 1.5;  // seconds without sound after which whatever comes next is a new song
+  function Live(sr) { this.ear = new Ear(sr); this.job = null; this.at = null; this.G = []; this.last = null; this.doubt = []; this.seen = 0; this.loud = 0; this.still = 0; this.shifted = 0; this.key = 0; this.like = null; this.rhythm = []; this.beats = 4; this.near = this.count = 0; this.hold = null; this.start = 0; this.known = 0; }
   Live.prototype.push = function (x) {
-    var s = 0; for (var i = 0; i < x.length; i += 4) s += x[i] * x[i]; s = Math.sqrt(4 * s / x.length); this.loud = Math.max(this.loud * 0.9995, s); 
-    if (s > this.loud * 0.02 && s > 1e-5) { if (this.still > 1.5) this.begin(); this.still = 0; } else this.still += x.length / this.ear.from;
-    this.ear.push(x);
+    var s = 0; for (var i = 0; i < x.length; i += 4) s += x[i] * x[i]; s = Math.sqrt(4 * s / x.length); this.loud = Math.max(this.loud * 0.9995, s);
+    if (s > this.loud * 0.02 && s > 1e-5) { if (this.quiet) this.begin(); this.still = 0; } else this.still += x.length / this.ear.from;
+    this.ear.push(x); var s1 = this.ear.seconds; if (this.job && s1 - this.seen > KEEP / 4) this.job = null; // the page was out of sight: that reading is old news
+    if (!this.job) this.ear.forget(s1 - KEEP - 30); // the tuning looks back a little further than the beat
   };
+  Object.defineProperty(Live.prototype, "quiet", { get: function () { return this.still > HUSH; } });
   /** Sound after silence is a new song: nothing before it counts. */
   Live.prototype.begin = function () { var s = this.ear.seconds; if (this.at) this.old = { t: s, p: this.pos(s), spb: this.at.spb }; this.start = this.seen = s; this.at = this.job = this.last = this.hold = null; this.near = this.count = 0; this.G = []; };
   /** Beats since the first bar at second t of what was heard. */
   Live.prototype.pos = function (t) { var a = this.at; return a ? a.k + (t - a.t) / a.spb + a.slip * Math.exp(-(t - a.made) / 0.6) : null; };
   /** Work for a few milliseconds. True when a new reading has just changed what is known. clock(): milliseconds. */
   Live.prototype.think = function (ms, clock) {
-    var end = clock() + ms, s = this.ear.seconds; if (!this.job) { var due = this.at ? Math.min(1, this.at.spb) : 0.5; if (s - this.start < 5 || s - this.seen < due || this.still > 2) return false; this.seen = s; this.from = Math.max(this.start, s - KEEP); this.job = reading(this.ear, { from: this.from, near: this.at && this.at.spb, say: this.near, count: this.count }); }
+    var end = clock() + ms, s = this.ear.seconds; if (!this.job) { var due = this.at ? Math.min(1, this.at.spb) : 0.5; if (s - this.start < 5 || s - this.seen < due || this.quiet) return false; this.seen = s; this.from = Math.max(this.start, s - KEEP); this.job = reading(this.ear, { from: this.from, near: this.at && this.at.spb, say: this.near, count: this.count }); }
     do { var g = this.job.next(); if (g.done) { this.job = null; return this.take(g.value); } } while (clock() < end);
     return false;
   };
@@ -302,8 +317,9 @@
     if (!r.even) { var m = Math.min(12, n); r.spb = (T - r.times[n - m]) / m; } // a player's beat: what the last bars did
     if (!a) {
       if (!was) return false; var q = (T - was.times[was.times.length - 1]) / r.spb; if (Math.abs(Math.log2(r.spb / was.spb)) > 0.05 || Math.abs(q - Math.round(q)) > 0.15) return false;
-      this.lock(r, n - r.first, now); var old = this.old; if (old) { var due = old.p + (now - old.t) / old.spb, add = r.beats * Math.round((due - this.pos(now)) / r.beats); this.at.k += add; this.keep(r, this.at.k - n); this.shifted += Math.round(this.pos(now) - due); this.old = null; }
-      return true;
+      var at = n - r.first, old = this.old; // the count goes on from where it stood, on a whole bar
+      if (old) { var due = old.p + (now - old.t) / old.spb, here = at + (now - T) / r.spb, add = r.beats * Math.round((due - here) / r.beats); at += add; this.shifted += Math.round(here + add - due); this.old = null; }
+      this.lock(r, at, now); return true;
     }
     var p = this.pos(T), k = Math.round(p), off = p - k, M = this.beats, same = Math.abs(Math.log2(r.spb / a.spb)) < 0.06 && Math.abs(off) < 0.3, turn = (((k - n + r.first) % M) + M) % M, fits = same && r.beats === M && turn === 0;
     if (same) { this.at = { t: T, k: k, spb: r.spb, slip: this.pos(now) - (k + (now - T) / r.spb), made: now }; this.keep(r, k - n); }
@@ -311,22 +327,27 @@
     this.doubt.push(same ? "t" + turn + "b" + r.beats : "p" + Math.round(Math.log2(r.spb) * 12)); var d = this.doubt.slice(-3);
     if (d.length === 3 && d[0] === d[1] && d[1] === d[2]) { // the song said so three times: count again from here
       var old = this.pos(now), kk = same ? k - turn : Math.round(old - (now - T) / r.spb); if (!same || r.beats !== M) kk -= (((kk - n + r.first) % r.beats) + r.beats) % r.beats;
-      var before = this.pos(now); this.lock(r, kk, now); this.shifted += Math.round(this.pos(now) - before); this.doubt = [];
+      var before = this.pos(now); this.lock(r, kk, now, same ? k - kk : undefined); this.shifted += Math.round(this.pos(now) - before); this.doubt = [];
     }
     return true;
   };
-  Live.prototype.lock = function (r, k, now) { var n = r.times.length - 1; this.at = { t: r.times[n], k: k, spb: r.spb, slip: 0, made: now }; this.beats = r.beats; this.G = []; this.keep(r, k - n); };
-  Live.prototype.keep = function (r, from) { for (var i = 0; i < r.chords.length; i++) if (from + i >= 0) this.G[from + i] = r.chords[i]; this.G.length = Math.max(0, from + r.chords.length); for (i = 0; i < this.G.length; i++) if (!this.G[i]) this.G[i] = r.like; this.key = r.key; this.like = r.like; this.rhythm = r.rhythm; this.bpm = 60 / this.at.spb; this.even = r.even; };
+  /** Beat n of this reading is beat k from now on. back: the beat stays and only its number goes down by so many, so what was heard before moves along. Otherwise nobody can say where it belongs, and it is let go of. */
+  Live.prototype.lock = function (r, k, now, back) {
+    var n = r.times.length - 1; this.at = { t: r.times[n], k: k, spb: r.spb, slip: 0, made: now }; this.beats = r.beats;
+    if (back === undefined) { this.G = []; this.known = 0; } else { this.G = this.G.slice(back); this.known = Math.max(0, this.known - back); }
+    this.keep(r, k - n);
+  };
+  Live.prototype.keep = function (r, from) { var at = Math.max(0, from); this.known = at > this.G.length ? at : Math.min(this.known, at); for (var i = 0; i < r.chords.length; i++) if (from + i >= 0) this.G[from + i] = r.chords[i]; this.G.length = Math.max(0, from + r.chords.length); for (i = 0; i < this.G.length; i++) if (!this.G[i]) this.G[i] = r.like; this.key = r.key; this.like = r.like; this.rhythm = r.rhythm; this.bpm = 60 / this.at.spb; this.even = r.even; };
   /** The person's word on the beat: q 2 counts half as fast, 0.5 twice as fast. */
   Live.prototype.fold = function (q) { if (this.at) this.anew(this.at.spb * q, this.count); };
   /** The person's word on the bar: three beats or four. The beat is looked for again, because a waltz heard in four has the wrong one too. */
   Live.prototype.meter = function (M) { if (this.at) this.anew(0, M); };
   Live.prototype.anew = function (near, count) { var s = this.ear.seconds; this.near = near; this.count = count; this.old = { t: s, p: this.pos(s), spb: near || this.at.spb }; this.at = null; this.hold = null; this.last = null; this.job = null; this.seen = 0; };
   /** The person's word on the bar: the beat nearest to second t is its first. From then on only the person moves it. */
-  Live.prototype.one = function (t) { var k = Math.round(this.pos(t)), M = this.beats, d = ((k % M) + M) % M; if (d) { this.at.k -= d; this.shifted -= d; this.G.splice(0, d); } this.hold = true; };
+  Live.prototype.one = function (t) { var k = Math.round(this.pos(t)), M = this.beats, d = ((k % M) + M) % M; if (d) { this.at.k -= d; this.shifted -= d; this.G.splice(0, d); this.known = Math.max(0, this.known - d); } this.hold = true; };
   /** Bars heard and bars to come, as far as `to`: [[{at, d, c, p}]]. */
   Live.prototype.chart = function (to) {
-    var n = this.G.length, M = this.beats, need = Math.max(0, to * M - n), f = n ? foresee(this.G, M, 0, this.like, need) : { beats: [], loop: 0, sure: 0 }, all = this.G.concat(f.beats.map(function (x) { return x.p; })), out = [];
+    var n = this.G.length, M = this.beats, need = Math.max(0, to * M - n), own = this.G.slice(this.known), f = own.length ? foresee(own, M, (M - this.known % M) % M, this.like, need) : { beats: [], loop: 0, sure: 0 }, all = this.G.concat(f.beats.map(function (x) { return x.p; })), out = [];
     for (var b = 0; b < to; b++) out.push(bar(all, b * M, M)); this.loop = f.loop; this.sure = f.sure; this.bits = f.beats.slice(0, 2 * M).reduce(function (s, x) { return s + x.bits / Math.min(2 * M, f.beats.length); }, 0); return out;
   };
 

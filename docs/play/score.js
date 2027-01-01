@@ -170,6 +170,16 @@
     var keep = song.notes.filter(function (n) { return n.t < from - 1e-6; }); list = list.filter(function (n) { return n.t >= from - 1e-6; }).sort(function (a, b) { return a.t - b.t || lane(a) - lane(b); });
     song.notes = keep.concat(list); song.notes.forEach(function (n, i) { n.i = i; }); if (take) take.lay(keep.length); return song;
   }
+  /** Keep only the notes a take can stand by, in the song and in the take. ok(note of the take): stays. */
+  function only(song, take, ok) {
+    var stay = take.notes.map(ok), on = function (n, i) { return stay[i]; }; song.notes = song.notes.filter(on); take.notes = take.notes.filter(on);
+    song.notes.forEach(function (n, i) { n.i = take.notes[i].i = i; }); take.lay(take.notes.length); take.next = take.notes.length; take.at = take.groups.length; return song;
+  }
+  /** Stop a take on beat `pos`: what was judged stays, a chord half found too, and nothing is missed that was not yet due. */
+  function cut(song, take, pos) {
+    only(song, take, function (n) { return n.state; }); var z = take.notes[take.notes.length - 1];
+    song.length = Math.max(1, Math.ceil(Math.max(pos, z ? z.t + 1e-3 : 0) / song.beats)) * song.beats; song.bars = song.length / song.beats; return song;
+  }
   Take.prototype.multiplier = function () { return 1 + Math.min(3, Math.floor(this.streak / 10)); };
   Take.prototype.good = function (grade) {
     this.points += (grade === "close" ? 100 : 60) * this.multiplier(); // ten in a row pay double from the eleventh
@@ -283,21 +293,24 @@
     take.slips.forEach(function (s) { cost[bar(s.t)] += 0.7; });
     if (!take.slips.length && !take.notes.some(function (n) { return n.state === "missed"; })) return null;
     var at = 0, top = -1, w = Math.min(2, song.bars);
-    for (var i = 0; i + w <= song.bars; i++) { var c = cost[i] + (w > 1 ? cost[i + 1] : 0); if (c > top + 1e-9) { top = c; at = i; } }
-    return [at, at + w];
+    var has = {}; take.notes.forEach(function (n) { has[bar(n.t)] = true; });
+    for (var i = 0; i + w <= song.bars; i++) { if (!has[i] && !(w > 1 && has[i + 1])) continue; var c = cost[i] + (w > 1 ? cost[i + 1] : 0); if (c > top + 1e-9) { top = c; at = i; } }
+    return top < 0 ? null : [at, at + w]; // bars with nothing to play are nothing to practise
   }
 
   /* ───────── Any MIDI file ───────── */
+  /** why: the line of words.js that says it to the person. */
+  function bad(why, text) { var e = new Error(text); e.why = why; return e; }
   function parseSmf(bytes) {
     var at = 0;
-    function u8() { if (at >= bytes.length) throw new Error("the file stops early"); return bytes[at++]; }
+    function u8() { if (at >= bytes.length) throw bad("playSmfShort", "the file stops early"); return bytes[at++]; }
     function u32() { return ((u8() << 24) | (u8() << 16) | (u8() << 8) | u8()) >>> 0; }
     function u16() { return (u8() << 8) | u8(); }
     function vlq() { var v = 0, b; do { b = u8(); v = v * 128 + (b & 127); } while (b & 128); return v; }
     function tag() { return String.fromCharCode(u8(), u8(), u8(), u8()); }
-    if (tag() !== "MThd") throw new Error("not a MIDI file");
+    if (tag() !== "MThd") throw bad("playSmfNot", "not a MIDI file");
     var len = u32(), start = at; u16(); var count = u16(), div = u16(); at = start + len;
-    if (div & 0x8000 || !div) throw new Error("this file counts in film frames, not beats");
+    if (div & 0x8000 || !div) throw bad("playSmfFilm", "this file counts in film frames, not beats");
     var bpm = null, beats = null, tracks = [];
     for (var k = 0; k < count && at < bytes.length; k++) {
       var id = tag(), size = u32(), end = Math.min(bytes.length, at + size);
@@ -315,7 +328,7 @@
           continue;
         }
         if (s === 0xf0 || s === 0xf7) { n = vlq(); at += n; continue; } // read the length first: reading it moves the place too
-        var hi = s & 0xf0, ch = s & 15; if (hi < 0x80) throw new Error("this file is damaged");
+        var hi = s & 0xf0, ch = s & 15; if (hi < 0x80) throw bad("playSmfBad", "this file is damaged");
         var a = u8(), b = hi === 0xc0 || hi === 0xd0 ? 0 : u8(), key = ch + ":" + a;
         if (hi === 0x90 && b) { var x = { t: t / div, d: 0.25, n: a, v: b / 127 }; (byCh[ch] = byCh[ch] || []).push(x); (open[key] = open[key] || []).push(x); }
         else if ((hi === 0x80 || hi === 0x90) && open[key] && open[key].length) { var y = open[key].shift(); y.d = Math.max(0.05, t / div - y.t); }
@@ -323,7 +336,7 @@
       at = end;
       Object.keys(byCh).forEach(function (c) { tracks.push({ name: name.trim(), ch: +c, drums: +c === 9, notes: byCh[c] }); });
     }
-    if (!tracks.length) throw new Error("no notes in this file");
+    if (!tracks.length) throw bad("playSmfEmpty", "no notes in this file");
     return { bpm: bpm || 120, beats: beats && beats >= 1 && beats <= 12 ? beats : 4, tracks: tracks };
   }
   /** The part a hand would want: the highest melodic line that has enough notes to be one. */
@@ -336,14 +349,16 @@
     return pick;
   }
   var DRUM = { 35: 0, 36: 0, 41: 0, 43: 0, 37: 1, 38: 1, 39: 1, 40: 1, 42: 2, 44: 2, 46: 3, 49: 3, 51: 3, 57: 3 };
-  /** One track under the hands on 25 keys, the rest underneath. Out of reach folds in by octaves, and is counted. */
-  function fromSmf(smf, index, title) {
+  /** One track under the hands on 25 keys, the rest underneath. Out of reach folds in by octaves, and is counted.
+      whole: the song runs from the first note of any part to the last, and the picked part is underneath too, as the file has it. */
+  function fromSmf(smf, index, title, whole) {
     var tr = smf.tracks[index], low = LOW, most = -1, folded = 0, seen = {}, notes = [], auto = [];
     if (!tr.drums) for (var c = 0; c <= 96; c += 12) {
       var inside = tr.notes.filter(function (n) { return n.n >= c && n.n < c + KEYS; }).length;
       if (inside > most || (inside === most && Math.abs(c - LOW) < Math.abs(low - LOW))) { most = inside; low = c; }
     }
-    var first = Math.min.apply(null, tr.notes.map(function (n) { return n.t; })), lead = Math.floor(first / smf.beats) * smf.beats; // skip the empty bars in front
+    var all = whole ? smf.tracks : [tr], first = Infinity, last = 0; all.forEach(function (o) { o.notes.forEach(function (n) { first = Math.min(first, n.t); last = Math.max(last, n.t + n.d); }); });
+    var lead = Math.floor(first / smf.beats) * smf.beats; // skip the empty bars in front
     tr.notes.forEach(function (n) {
       var x = { t: n.t - lead, d: n.d };
       if (tr.drums) x.p = n.n in DRUM ? DRUM[n.n] : 3;
@@ -351,21 +366,21 @@
       var key = Math.round(x.t * 960) + ":" + lane(x); if (seen[key]) return; seen[key] = 1; notes.push(x);
     });
     smf.tracks.forEach(function (o, i) {
-      if (i === index) return;
+      var mine = i === index; if (mine && !whole) return;
       o.notes.forEach(function (n) {
         if (n.t < lead - 1e-9) return;
-        if (o.drums) auto.push({ t: n.t - lead, d: n.d, p: n.n in DRUM ? DRUM[n.n] : 3, v: n.v * 0.8 });
-        else auto.push({ t: n.t - lead, d: n.d, n: n.n, v: n.v * 0.6, voice: n.n < 48 ? "bass" : "ep" });
+        if (o.drums) auto.push({ t: n.t - lead, d: n.d, p: n.n in DRUM ? DRUM[n.n] : 3, v: mine ? 0.5 : n.v * 0.8 });
+        else auto.push({ t: n.t - lead, d: n.d, n: n.n, v: mine ? 0.5 : n.v * 0.6, voice: n.n < 48 && !mine ? "bass" : "ep" });
       });
     });
     auto.sort(function (a, b) { return a.t - b.t; });
-    var length = Math.max.apply(null, notes.map(function (n) { return n.t + n.d; }));
+    var length = last - lead;
     var song = finish({ id: "file", part: "file", title: title, bpm: smf.bpm, beats: smf.beats, voice: "ep", low: low, notes: notes, auto: auto, length: Math.ceil(length / smf.beats - 1e-6) * smf.beats });
     song.folded = folded;
     return song;
   }
 
-  var api = { KEYS: KEYS, LOW: LOW, SONGS: SONGS, write: write, lane: lane, section: section, finish: finish, relay: relay, Take: Take, reading: reading, entropy: entropy, slots: slots, SLOTS: SLOTS, SLOT: SLOT, WIDE: WIDE, CLOSE: CLOSE, parseSmf: parseSmf, bestTrack: bestTrack, fromSmf: fromSmf };
+  var api = { KEYS: KEYS, LOW: LOW, SONGS: SONGS, write: write, lane: lane, section: section, finish: finish, relay: relay, only: only, cut: cut, Take: Take, reading: reading, entropy: entropy, slots: slots, SLOTS: SLOTS, SLOT: SLOT, WIDE: WIDE, CLOSE: CLOSE, parseSmf: parseSmf, bestTrack: bestTrack, fromSmf: fromSmf };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else global.PLAY_SCORE = api;
 })(typeof window !== "undefined" ? window : globalThis);
