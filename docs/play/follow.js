@@ -14,7 +14,7 @@
 
   function make(A) {
     var S = A.S, H = PLAY_HEAR, C = PLAY_CLIMB, D = PLAY_DECK, P = PLAY_SCORE, t = A.t, $ = A.$, kept = A.kept, BARS = C.PHRASE;
-    var F = { src: null, pin: undefined, climb: new C.Climb(kept.climb), runs: [], now: 0, chart: null, busy: null, from: 0 };
+    var F = { src: null, pin: undefined, lent: false, climb: new C.Climb(kept.climb), runs: [], now: 0, shut: 0, chart: null, busy: null, from: 0 }; // now: the last phrase whose step is settled. shut: the first one not graded yet
     kept.heard = kept.heard || [];
 
     /* ───────── Words ───────── */
@@ -23,15 +23,16 @@
     function keyName(k) { return t(k < 12 ? "playMajor" : "playMinor", { k: A.noteName(k % 12) }); }
     function day() { return Math.floor(Date.now() / 864e5); }
     /** What a source is, in a line: key, tempo, and the round its chords go in. */
-    F.about = function (src) { var c = src.chart; if (!c) return ""; var l = C.loop(c.bars); return t("playAbout", { key: keyName(c.key), bpm: Math.round(c.bpm), chords: l.chords.map(F.chordName).join(" ") || "–" }); };
+    F.about = function (src) { var c = src.chart; if (!c) return ""; if (c.drums) return t("playAboutDrums", { bpm: Math.round(c.bpm) }); var l = C.loop(c.bars); return t("playAbout", { key: keyName(c.key), bpm: Math.round(c.bpm), chords: l.chords.map(F.chordName).join(" ") || "–" }); };
 
     /* ───────── The road of a song that is known ───────── */
     function laid(runs) { var out = []; runs.forEach(function (r, i) { out = out.concat(C.phrase(F.chart, r.bar, r.plan, F.src.tune, runs[i + 1] && runs[i + 1].bar)); }); return out; }
-    function rest(first, n, now) { return [now].concat(F.climb.ahead(now, n - 1)).map(function (p, i) { return { bar: first + i * BARS, plan: p }; }); }
+    /** The road if every phrase goes well from here, as climb c sees it. */
+    function rest(c, first, n, now) { return [now].concat(c.ahead(now, n - 1)).map(function (p, i) { return { bar: first + i * BARS, plan: p }; }); }
     F.song = function (src) {
-      var c = F.chart = src.chart, s; F.src = src; F.now = 0; F.climb.enter(day(), F.pin); F.from = F.climb.level;
+      var c = F.chart = src.chart, s; F.src = src; F.now = F.shut = 0; F.climb.enter(day(), F.pin); F.from = F.climb.level;
       if (src.live) { F.runs = []; s = { id: "any", part: "any", follow: src, live: true, title: src.name, bpm: 100, beats: 4, voice: "ep", low: P.LOW, notes: [], auto: [], length: 64, bars: 16, hasKeys: true, hasPads: true }; return s; }
-      F.runs = rest(0, Math.ceil(c.bars.length / BARS), F.climb.next());
+      F.runs = rest(F.climb, 0, Math.ceil(c.bars.length / BARS), F.climb.next());
       s = P.finish({ id: "any", part: "any", follow: src, title: src.name, bpm: c.bpm, beats: c.beats, voice: "ep", low: src.low === undefined ? P.LOW : src.low, notes: laid(F.runs), auto: src.pcm ? [] : src.auto || (src.auto = C.band(c)), length: c.bars.length * c.beats });
       s.hasKeys = s.hasPads = true; return s;
     };
@@ -44,38 +45,48 @@
     };
 
     /* ───────── Phrase by phrase ───────── */
-    /** What was judged in run i since the last look, added to what the page knows of your steps. whole: the phrase is over. */
-    function tally(i, whole) {
-      var run = F.runs[i], k = S.take, M = S.song.beats, a = run.bar * M, b = (F.runs[i + 1] ? Math.min(F.runs[i + 1].bar, run.bar + BARS) : run.bar + BARS) * M, right = 0, all = 0; if (!k) return 0;
-      function mine(n) { return n.t >= a - 1e-6 && n.t < b - 1e-6 && n.state && !n.told; }
-      if (k.mode === "wait") k.groups.slice(0, k.at).forEach(function (g) { g.notes.filter(mine).forEach(function (n) { n.told = true; all++; if (g.clean) right++; }); });
-      else k.notes.filter(mine).forEach(function (n) { n.told = true; all++; if (n.state === "hit") right++; });
-      if (whole) return F.climb.mark(run.plan, right, all); if (all) F.climb.more(run.plan.step, right, all); return 0;
+    function ends(i) { var r = F.runs[i], n = F.runs[i + 1]; return (n ? Math.min(n.bar, r.bar + BARS) : r.bar + BARS) * S.song.beats; }
+    /** Where a song has no chord, a step that needs one is played as the plain beat and says nothing about that step. */
+    function taught(run) { var s = run.plan.step; return s === "beat" || s === "drum" || (s === "line" && !!F.src.tune) || F.chart.bars.slice(run.bar, run.bar + BARS).some(function (b) { return b.some(function (x) { return x.c < 24; }); }); }
+    /** What phrase i came to so far: right, of all that was judged, and how many are left. */
+    function judged(i) {
+      var run = F.runs[i], k = S.take, a = run.bar * S.song.beats - 1e-6, b = ends(i) - 1e-6, x = { right: 0, all: 0, left: 0 }; if (!k) return x;
+      function add(n, done, good) { if (!done) x.left += n; else { x.all += n; if (good) x.right += n; } }
+      if (k.mode === "wait") k.groups.forEach(function (g) { if (g.t >= a && g.t < b) add(g.notes.length, g.notes.every(function (n) { return n.state; }), g.clean); });
+      else k.notes.forEach(function (n) { if (n.t >= a && n.t < b) add(1, n.state, n.state === "hit"); });
+      if (!taught(run)) x.right = x.all = 0; return x;
+    }
+    /** A phrase is graded once, when it is over: all of it judged, or, where the road breaks off on beat `by`, its end before that. by Infinity: the take is over, so the phrase it stopped in is too. */
+    function grade(by) {
+      for (; F.shut < F.runs.length; F.shut++) { var x = judged(F.shut); if (by === undefined ? x.left || (!x.all && S.run.pos < ends(F.shut)) : by < Infinity && ends(F.shut) > by) return; F.climb.mark(F.runs[F.shut].plan, x.right, x.all); }
     }
     function put(from, list) { P.relay(S.song, S.take, from, list); A.notes(); }
-    /** The next phrase is about to come into sight: say how this one goes, and choose. */
+    /** Phrase i is about to come into sight and needs a step, often before the one in front of it is over. So its step is a
+        guess from how that one goes so far, on a copy: only a grade moves the climb, and the phrase after it goes by the grade. */
     function turn(i) {
-      if (i > 1) tally(i - 2); var moved = tally(i - 1, true), plan = F.climb.next(); kept.climb = F.climb.save(day()); F.now = i; F.moved = moved; return plan;
+      grade(); var c = F.guess = F.climb.copy(); for (var j = F.shut; j < i; j++) { var x = judged(j); c.mark(F.runs[j].plan, x.right, x.all); }
+      var plan = c.next(); F.climb.since = c.since; kept.climb = F.climb.save(day()); F.now = i; return plan;
     }
     /** Called on every frame of a take. */
     F.steer = function (r) {
       var s = S.song, M = s.beats, far = A.span() * 1.25; if (s.loop || r.mode === "listen") return; if (s.live) return;
       while (F.now + 1 < F.runs.length && r.pos + far >= F.runs[F.now + 1].bar * M) {
         var i = F.now + 1, was = F.runs[i].plan, plan = turn(i); if (plan.step === was.step && plan.back === was.back) continue;
-        F.runs = F.runs.slice(0, i).concat(rest(F.runs[i].bar, F.runs.length - i, plan)); put(F.runs[i].bar * M, laid(F.runs.slice(i)));
+        F.runs = F.runs.slice(0, i).concat(rest(F.guess, F.runs[i].bar, F.runs.length - i, plan)); put(F.runs[i].bar * M, laid(F.runs.slice(i)));
       }
     };
     /** Easier or harder, by hand: from the next bar on. Outside a take it points at a step. */
     F.turn = function (d) {
-      var to = Math.max(0, Math.min(C.STEPS.length - 1, F.climb.level + d)); if (to === F.climb.level) return;
-      if (!S.run) { F.point(to); return; }
-      if (F.pin !== undefined) F.pin = to; F.climb.level = to; F.climb.since = 0; if (S.song.live && !S.run.locked) return; var s = S.song, M = s.beats, bar = Math.ceil(S.run.pos / M + 0.6), plan = { step: C.STEPS[to], back: false };
-      if (s.loop) return; var keep = F.runs.filter(function (r) { return r.bar < bar; }); if (keep.length) tally(keep.length - 1); F.now = keep.length;
-      if (s.live) { F.runs = keep.concat([{ bar: bar, plan: plan }]); lay(S.run.pos, true); return; }
-      var left = Math.ceil((F.chart.bars.length - bar) / BARS); if (left < 1) return; F.runs = keep.concat(rest(bar, left, plan)); put(bar * M, laid(F.runs.slice(keep.length)));
+      var r = S.run, s = S.song; if (r && !s.loop) grade(); var to = Math.max(0, Math.min(C.STEPS.length - 1, F.climb.level + d)); if (to === F.climb.level) return;
+      if (!r) { F.point(to); return; }
+      if (F.pin !== undefined) F.pin = to; F.climb.level = to; F.climb.since = 0; if (s.loop) return; var plan = { step: C.STEPS[to], back: false };
+      if (s.live && (!r.locked || r.gap || !F.src.live.at)) { if (F.runs.length) F.runs[F.runs.length - 1].plan = plan; return; } // it is listening for the beat: the road starts again on this step
+      var M = s.beats, bar = Math.ceil(r.pos / M + 0.6), keep = F.runs.filter(function (r) { return r.bar < bar; }); F.now = keep.length;
+      if (s.live) { F.runs = keep.concat([{ bar: bar, plan: plan }]); lay(r.pos, true); return; }
+      var left = Math.ceil((F.chart.bars.length - bar) / BARS); if (left < 1) return; F.runs = keep.concat(rest(F.climb, bar, left, plan)); put(bar * M, laid(F.runs.slice(keep.length)));
     };
     /** Stay on one step, or let go of it and climb again. */
-    F.point = function (i) { F.pin = F.pin === i ? undefined : i; if (F.src) A.choose(F.song(F.src)); else { F.climb.enter(day(), F.pin); A.paint(); } };
+    F.point = function (i) { F.pin = F.pin === i ? undefined : i; F.lent = false; if (F.src) A.choose(F.song(F.src)); else { F.climb.enter(day(), F.pin); A.paint(); } };
 
     /* ───────── While it plays ───────── */
     function lay(pos, force) {
@@ -85,20 +96,22 @@
       var list = laid(F.runs.filter(function (r) { return (r.bar + BARS) * M > cut; })).filter(function (n) { return n.t >= cut - 1e-6; }), id = list.map(function (n) { return n.t + "," + (n.k === undefined ? "p" + n.p : n.k); }).join(" "), is = s.notes.filter(function (n) { return n.t >= cut - 1e-6; }).map(function (n) { return n.t + "," + (n.k === undefined ? "p" + n.p : n.k); }).join(" ");
       s.bpm = c.bpm; s.beats = M; s.length = Math.ceil((pos + 24) / (16 * M)) * 16 * M; s.bars = s.length / M; if (id !== is) put(cut, list); else if (force) A.notes();
     }
-    /** One frame of a song that is playing now. Returns false while there is no beat to follow yet. */
+    /** One frame of a song that is playing now. Returns false while there is no beat to follow: the road waits and nothing is judged. */
     F.live = function (r, ms) {
-      var src = F.src, L = src.live, s = S.song, news = L.think(3, function () { return performance.now(); }), sec = src.second(ms);
-      F.quiet = L.still > 2; if (!L.at) { r.pos = r.locked ? r.pos + Math.min(0.1, (ms - r.last) / 1000) / r.spb : -1; r.last = ms; return !!r.locked; } r.last = ms;
-      var p = L.pos(sec), M = L.beats, d = r.locked ? L.shifted - r.shift : 0, anew = r.locked && (d || M !== s.beats || Math.abs(Math.log2(L.at.spb / r.spb)) > 0.06);
+      var src = F.src, L = src.live, s = S.song, k = S.take, away = r.locked && ms - r.last > 1000, news = L.think(3, function () { return performance.now(); }), sec = src.second(ms); r.last = ms; F.quiet = L.quiet; // away: the page was out of sight
+      if (!L.at || L.quiet) { // a pause, the end of a song, or the person said the beat is wrong: what was due since then is nobody's miss
+        if (r.locked && !r.gap) { var from = r.pos - (L.quiet ? L.still / r.spb : 0); P.only(s, k, function (n) { return n.state === "hit" || (n.state && n.t < from); }); grade(from); F.shut = F.runs.length; A.notes(); r.gap = true; }
+        return false;
+      }
+      var p = L.pos(sec), M = L.beats, d = r.locked ? L.shifted - r.shift : 0, anew = r.locked && (r.gap || away || d || M !== s.beats || Math.abs(Math.log2(L.at.spb / r.spb)) > 0.06);
       if (!r.locked || anew) {
         if (anew) { // the beat or the bar was counted anew: what was played keeps its place on the road, what was to come is laid again
-          s.notes = s.notes.filter(function (n) { return S.take.notes[n.i].state; }); S.take.notes = S.take.notes.filter(function (n) { return n.state; }); S.take.next = s.notes.length;
-          s.notes.forEach(function (n, j) { n.t += d; n.i = S.take.notes[j].i = j; S.take.notes[j].t += d; });
+          if (!r.gap) { P.only(s, k, function (n) { return n.state; }); grade(r.pos); } s.notes.forEach(function (n, j) { n.t += d; k.notes[j].t += d; });
         }
         var plan = anew ? F.runs[F.runs.length - 1].plan : F.pin !== undefined ? { step: C.STEPS[F.pin], back: false } : { step: "beat", back: F.climb.level > 0 };
-        r.locked = true; r.shift = L.shifted; r.pos = p; s.beats = M; F.now = 0; F.runs = [{ bar: Math.floor(p / M) + (p % M > M - 1.5 ? 2 : 1), plan: plan }]; lay(p, true);
+        r.locked = true; r.gap = false; r.shift = L.shifted; r.pos = p; s.beats = M; F.now = F.shut = 0; F.runs = [{ bar: Math.floor(p / M) + (p % M > M - 1.5 ? 2 : 1), plan: plan }]; lay(p, true);
       }
-      S.take.spb = r.spb = L.at.spb; r.pos = Math.max(r.pos, p); if (news || r.pos + A.span() * 1.25 >= (F.runs[F.runs.length - 1].bar + BARS) * M) lay(r.pos);
+      k.spb = r.spb = L.at.spb; r.pos = Math.max(r.pos, p); if (news || r.pos + A.span() * 1.25 >= (F.runs[F.runs.length - 1].bar + BARS) * M) lay(r.pos);
       return true;
     };
     /** The person's word on the beat (q 2: half as fast) or on the bar (three beats or four). A file is read once more with it. */
@@ -109,11 +122,13 @@
     F.one = function (ms) { if (F.src && F.src.live && F.src.live.at) F.src.live.one(F.src.second(ms)); };
 
     /* ───────── What the road and the corners say ───────── */
+    /** A beat of a loop as a beat of the song it was cut from. */
+    function home(beat) { var l = S.song.loop, M = S.song.beats; return l ? (beat >= 0 ? beat % ((l[1] - l[0]) * M) : beat) + l[0] * M : beat; }
     F.chordAt = function (beat) {
-      var c = F.chart; if (!c) return null; var s = S.song; if (s.loop && beat >= 0) beat = beat % ((s.loop[1] - s.loop[0]) * c.beats); if (s.loop) beat += s.loop[0] * c.beats; var bar = c.bars[Math.floor(beat / c.beats)]; if (!bar || beat < 0) return null; var at = beat - Math.floor(beat / c.beats) * c.beats;
+      var c = F.chart; if (!c) return null; beat = home(beat); var bar = c.bars[Math.floor(beat / c.beats)]; if (!bar || beat < 0) return null; var at = beat - Math.floor(beat / c.beats) * c.beats;
       return bar.filter(function (x) { return x.at <= at + 1e-6; }).pop() || null;
     };
-    F.runAt = function (pos) { var M = S.song.beats, out = null; F.runs.forEach(function (r) { if (r.bar * M <= pos + 1e-6) out = r; }); return out || F.runs[0] || null; };
+    F.runAt = function (pos) { var M = S.song.beats, out = null; pos = home(pos); F.runs.forEach(function (r) { if (r.bar * M <= pos + 1e-6) out = r; }); return out || F.runs[0] || null; };
     F.next = function (pos) { var now = F.chordAt(Math.max(0, pos)), M = S.song.beats; for (var b = Math.floor(Math.max(0, pos)) + 1; b < pos + 8 * M; b++) { var x = F.chordAt(b); if (x && now && x.c !== now.c && x.c < 24) return x.c; } return null; };
     /** For the stage: a name where a chord starts, a gate where a step starts. */
     F.dress = function (V) {
@@ -133,7 +148,8 @@
     function fail(e, job) { if (job && F.busy !== job) return; F.busy = null; var n = e && e.name; A.coach(""); $("fileSay").textContent = n === "NotAllowedError" ? t("playNoShare") : n === "NoSound" ? t("playNoTabSound") : n === "NotFoundError" ? t("playNoMic") : t("playFileBad", { why: (e && e.message) || "?" }); A.paint(); }
     function ready(src) { F.busy = null; $("fileSay").textContent = ""; A.coach(""); A.choose(F.song(src)); return src; }
     function trim(bars) { var n = bars.length; while (n > 1 && bars[n - 1].every(function (x) { return x.c > 23; })) n--; return bars.slice(0, n); }
-    F.chartOf = function (r) { var bars = []; for (var b = r.first; b + r.beats <= r.chords.length; b += r.beats) bars.push(H.bar(r.chords, b, r.beats)); return { beats: r.beats, spb: r.spb, bpm: 60 / r.spb, key: r.key, rhythm: r.rhythm, bars: trim(bars) }; };
+    /** whole: the length is written down, so quiet bars at the end are bars too. */
+    F.chartOf = function (r, whole) { var bars = []; for (var b = r.first; b + r.beats <= r.chords.length; b += r.beats) bars.push(H.bar(r.chords, b, r.beats)); return { beats: r.beats, spb: r.spb, bpm: 60 / r.spb, key: r.key, rhythm: r.rhythm, bars: whole ? bars : trim(bars) }; };
     /** Read a whole recording, a few milliseconds at a time, so the page stays alive. */
     function hear(buf, job) {
       return new Promise(function (ok, no) {
@@ -151,38 +167,41 @@
     }
     function named(file) { return file.name.replace(/\.[^.]+$/, "").slice(0, 60); }
     F.sound = function (file) {
-      F.close(); var job = F.busy = { name: named(file) }; $("fileSay").textContent = ""; A.coach(t("playReading", { n: 0 })); A.paint();
+      A.empty(); var job = F.busy = { name: named(file) }; $("fileSay").textContent = ""; A.coach(t("playReading", { n: 0 })); A.paint();
       return Promise.all([A.wake(), file.arrayBuffer()]).then(function (x) { if (!x[0]) throw new Error(t("playNoSound")); return x[0].ctx.decodeAudioData(x[1]); }).then(function (buf) {
         return hear(buf, job).then(function (r) { if (F.busy !== job) return null; if (!r) throw new Error(t("playNoBeat")); var c = F.chartOf(r); if (c.bars.length < 2) throw new Error(t("playNoBeat")); return ready({ kind: "sound", name: job.name, chart: c, times: r.times, first: r.first, ear: r.ear, pcm: buf }); });
       }).catch(function (e) { fail(e, job); });
     };
     F.midi = function (file, part) {
-      F.close(); var job = F.busy = { name: file.smf ? file.name : named(file) }; return Promise.resolve(file.smf || file.arrayBuffer().then(function (b) { return P.parseSmf(new Uint8Array(b)); })).then(function (smf) {
-        if (F.busy !== job) return null; var i = part === undefined ? P.bestTrack(smf) : part, own = P.fromSmf(smf, i, ""), M = Math.max(2, Math.round(own.beats)), all = own.auto.filter(function (n) { return n.n !== undefined; }).concat(own.notes.filter(function (n) { return n.k !== undefined; }).map(function (n) { return { t: n.t, d: n.d, n: own.low + n.k, v: 0.7 }; }));
-        if (!all.length) throw new Error(t("playNoNotes")); var r = H.written(all, Math.ceil(own.length / M) * M, M), c = F.chartOf(r); c.spb = 60 / smf.bpm; c.bpm = smf.bpm;
-        var auto = own.auto.concat(own.notes.map(function (n) { return n.k === undefined ? { t: n.t, d: n.d, p: n.p, v: 0.5 } : { t: n.t, d: n.d, n: own.low + n.k, v: 0.5, voice: "ep" }; })).sort(function (a, b) { return a.t - b.t; });
-        return ready({ kind: "midi", name: job.name, smf: smf, part: i, chart: c, low: own.low, tune: own.notes, auto: auto });
+      A.empty(); var job = F.busy = { name: file.smf ? file.name : named(file) }; return Promise.resolve(file.smf || file.arrayBuffer().then(function (b) { return P.parseSmf(new Uint8Array(b)); })).then(function (smf) {
+        if (F.busy !== job) return null; var i = part === undefined ? P.bestTrack(smf) : part, own = P.fromSmf(smf, i, "", true), M = Math.max(2, Math.round(own.beats)), tones = own.auto.filter(function (n) { return n.n !== undefined; });
+        var c = F.chartOf(H.written(tones, Math.ceil(own.length / M) * M, M), true); c.spb = 60 / smf.bpm; c.bpm = smf.bpm;
+        if (!tones.length) { c.drums = true; if (F.pin === undefined) { F.pin = C.STEPS.length - 1; F.lent = true; } } // drums only: the part itself is what there is to learn
+        return ready({ kind: "midi", name: job.name, smf: smf, part: i, chart: c, low: own.low, tune: own.notes, auto: own.auto });
       }).catch(function (e) { fail(e, job); });
     };
     F.open = function (file) { return /\.midi?$/i.test(file.name) || /midi/.test(file.type || "") ? F.midi(file) : F.sound(file); };
     /** A tab, a screen or the room. The question to the person goes first: browsers only allow it right after a click. */
     F.listen = function (kind) {
-      F.close(); $("fileSay").textContent = ""; var ask = kind === "tab" ? D.tab() : D.room(), job = F.busy = { name: t(kind === "tab" ? "playNowTab" : "playNowRoom") };
+      var hand = (global.navigator || {}).userActivation; if (kind === "tab" && hand && !hand.isActive) { A.coach(t("playClickTab")); return Promise.resolve(); } // a pad on the MPK is no click
+      A.empty(); $("fileSay").textContent = ""; var ask = kind === "tab" ? D.tab() : D.room(), job = F.busy = { name: t(kind === "tab" ? "playNowTab" : "playNowRoom") };
       function drop(s) { s.getTracks().forEach(function (q) { q.stop(); }); }
       return Promise.all([ask, A.wake()]).then(function (x) {
         if (F.busy !== job) { drop(x[0]); return null; } // the yes came after the person had moved on: nothing of theirs stays open
         if (!x[1]) { drop(x[0]); throw new Error(t("playNoSound")); } var ctx = x[1].ctx, track = x[0].getAudioTracks()[0], set = track.getSettings ? track.getSettings() : {}, src = { kind: kind, name: job.name, live: new H.Live(ctx.sampleRate) }, off = null, late = kind === "room" ? (set.latency || 0) : 0;
         function got(y, end) { var L = src.live; if (!src.on) return; var gap = off === null ? 0 : end - off - (L.ear.seconds + y.length / ctx.sampleRate); if (gap > 0.1 && gap < 5) L.push(new Float32Array(Math.round(gap * ctx.sampleRate))); L.push(y); off = end - L.ear.seconds; }
         src.second = function (ms) { return (kind === "room" ? ctx.currentTime + (ms - performance.now()) / 1000 + late : A.heardAt(ms)) - (off === null ? 0 : off); };
-        src.begin = function () { src.live = new H.Live(ctx.sampleRate); off = null; src.on = true; }; src.rest = function () { src.on = false; };
-        return D.listen(ctx, x[0], got).then(function (close) { if (F.busy !== job) { close(); return null; } src.close = close; track.onended = function () { src.gone = true; if (S.run && F.src === src) A.end(); }; ready(src); return A.start(); });
+        src.begin = function () { src.live = new H.Live(ctx.sampleRate); off = null; src.on = true; };
+        src.rest = function () { src.on = false; src.gone = true; if (src.close) src.close(); }; // Stop means stop: to go on, the page asks again
+        return Promise.resolve().then(function () { return D.listen(ctx, x[0], got); }).catch(function (e) { drop(x[0]); throw e; }).then(function (close) { if (F.busy !== job) { close(); return null; } src.close = close; track.onended = function () { src.gone = true; if (S.run && F.src === src) A.end(); }; ready(src); return A.start(); });
       }).catch(function (e) { fail(e, job); });
     };
-    F.close = function () { F.busy = null; if (F.src && F.src.close) F.src.close(); F.src = null; F.runs = []; F.chart = null; F.pin = undefined; };
+    F.close = function () { F.busy = null; if (F.src && F.src.rest) F.src.rest(); F.src = null; F.runs = []; F.chart = null; if (F.lent) { F.pin = undefined; F.lent = false; } };
 
     /* ───────── Songs it has heard, kept as chords ───────── */
+    /** Only what was heard goes in, on a count that stands: not what the page filled in, and nothing while the beat is being looked for. */
     F.keep = function () {
-      var L = F.src.live, M = L.beats, n = Math.floor(L.G.length / M), bars = []; for (var b = 0; b < n; b++) bars.push(H.bar(L.G, b * M, M)); bars = trim(bars); while (bars.length && bars[0].every(function (x) { return x.c > 23; })) bars.shift();
+      var L = F.src.live, M = L.beats, n = Math.floor(L.G.length / M), bars = []; if (!L.at) return null; for (var b = Math.ceil(L.known / M); b < n; b++) bars.push(H.bar(L.G, b * M, M)); bars = trim(bars); while (bars.length && bars[0].every(function (x) { return x.c > 23; })) bars.shift();
       if (bars.length < 8) return null; var one = { at: Date.now(), beats: M, spb: +L.at.spb.toFixed(4), key: L.key, rhythm: L.rhythm.map(function (v) { return +v.toFixed(2); }), bars: bars.map(function (b) { return b.map(function (x) { return [x.at, x.d, x.c]; }); }) };
       kept.heard = [one].concat(kept.heard.filter(function (k) { return F.nameOf(k) !== F.nameOf(one) || Math.abs(Math.log2(k.spb / one.spb)) > 0.03; })).slice(0, 5); A.keep(); return one;
     };
@@ -206,7 +225,7 @@
     F.partTo = function (i) { var src = F.src; return F.midi({ smf: src.smf, name: src.name }, i); };
 
     /* ───────── After a take ───────── */
-    F.done = function () { var run = F.runs[F.now]; if (S.song.loop) return; if (F.now) tally(F.now - 1); if (run) tally(F.now, true); kept.climb = F.climb.save(day()); A.keep(); };
+    F.done = function () { if (S.song.loop) return; grade(Infinity); kept.climb = F.climb.save(day()); A.keep(); };
     F.story = function () { if (S.song.loop || F.pin !== undefined) return ""; var a = F.from, b = F.climb.level; return b > a ? t("playClimbed", { a: F.stepName(C.STEPS[a]), b: F.stepName(C.STEPS[b]) }) : t("playStayed", { a: F.stepName(C.STEPS[b]) }); };
     F.again = function () { A.choose(F.song(F.src)); return A.start(); };
     return F;

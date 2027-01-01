@@ -198,8 +198,9 @@ figure .sig { margin-left: auto; width: 40px; height: 30px; }
   .stage[data-shelf="any"] .hud .hot { display: none; }
   .steer { top: 92px; }
   #shelf { top: 62px; }
+  #fix { order: 1; }
   .stage .console { padding-top: 112px; }
-  .stage[data-song="no"] .path, .stage[data-song="no"] #tip, #fix { display: none; }
+  .stage[data-shelf="any"][data-song="no"] .path, .stage[data-shelf="any"][data-song="no"] #tip { display: none; }
   .way { flex-basis: 100%; padding: 12px 14px 12px 60px; }
   .hud h1 { font-size: 1.25rem; }
   .hud .act { min-height: 40px; padding-inline: 12px; }

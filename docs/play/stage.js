@@ -292,8 +292,8 @@
   /** The whole tune on one thin line, as it was written and as it went: played, missed, still to come. */
   Stage.prototype.ribbon = function (g, w, h, dpr, view) {
     var ink = this.look.ink, me = this, keys = view.notes.length ? view.notes.map(function (n) { return n.lane; }) : [0], lo = Math.min.apply(null, keys), hi = Math.max.apply(null, keys), rows = Math.max(5, hi - lo + 1); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, w, h);
-    var x = function (t) { return 2 + t / view.length * (w - 4); }, rh = (h - 8) / rows;
-    for (var b = 0; b <= view.length; b += view.beats) { g.fillStyle = css(ink.fg, 0.13); g.fillRect(x(b), 0, 1, h); }
+    var from = view.from || 0, x = function (t) { return 2 + (t - from) / (view.length - from) * (w - 4); }, rh = (h - 8) / rows;
+    for (var b = from; b <= view.length; b += view.beats) { g.fillStyle = css(ink.fg, 0.13); g.fillRect(x(b), 0, 1, h); }
     view.notes.forEach(function (n) {
       var t = me.toneOf(n.lane), y = 4 + (hi - n.lane + (rows - (hi - lo + 1)) / 2) * rh, past = n.state === "hit", bad = n.state === "missed"; g.fillStyle = bad ? css(ink.muted, 0.5) : css(past ? t.rim : t.glow, past ? 1 : 0.5); g.fillRect(x(n.t), y, Math.max(2, x(n.t + n.d) - x(n.t) - 1.5), Math.max(2, rh * 0.82));
     });

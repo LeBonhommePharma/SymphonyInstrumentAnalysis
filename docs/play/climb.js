@@ -42,8 +42,8 @@
     function pad(t, p) { out.push({ t: t, d: 0.25, p: p }); }
     function key(t, d, k, f) { out.push({ t: t, d: d, k: k, f: f || 0 }); }
     function drums(hat) { for (var b = 0; b < M; b++) { pad(b, M === 4 ? b % 2 : b ? 1 : 0); if (hat) pad(b, 2); } }
-    if (step === "beat" || !real.length) { for (var b = 0; b < M; b++) pad(b, 0); return out; } // no chord to play there: the beat always fits
     if (step === "drum") { drums(); return out; }
+    if (step === "beat" || !real.length) { for (var b = 0; b < M; b++) pad(b, 0); return out; } // no chord to play there: the beat always fits
     var half = song.spb >= 0.44; // half beats only where a learner has a quarter of a second or so for each
     if (step === "hands") drums();
     real.forEach(function (x, i) {
@@ -114,8 +114,6 @@
     if (part < 0.5 && this.got(plan.step) < 0.5 && this.level) { this.level--; return -1; }
     return 0;
   };
-  /** Notes of a phrase that were judged after the phrase was marked: they count, the plan stays. */
-  Climb.prototype.more = function (step, right, all) { var k = this.know[step]; k.right += right; k.all += all; };
   Climb.prototype.copy = function () { var c = new Climb(this.save()); c.level = this.level; c.since = this.since; c.pin = this.pin; return c; };
   /** The road ahead if every phrase goes well, after the one that is planned now: what the page lays out before you get there. */
   Climb.prototype.ahead = function (now, n) { var c = this.copy(), out = []; for (var i = 0; i < n; i++) { c.mark(now, 12, 12); now = c.next(); out.push(now); } return out; };
@@ -143,7 +141,7 @@
   function loop(bars) {
     var n = bars.length, best = { L: Math.min(4, n), v: 0 }; function same(a, b) { return bars[a].length === bars[b].length && bars[a].every(function (x, i) { return x.c === bars[b][i].c; }); }
     for (var L = 1; L <= Math.min(16, n >> 1); L++) { var s = 0; for (var i = L; i < n; i++) s += same(i, i - L) ? 1 : 0; var v = s / (n - L) - 0.012 * L; if (v > best.v + 1e-9) best = { L: L, v: v }; }
-    var tally = {}, top = null; for (i = 0; i + best.L <= n; i += best.L) { var w = bars.slice(i, i + best.L).map(function (b) { return b.map(function (x) { return x.c; }); }), id = JSON.stringify(w); tally[id] = tally[id] || { n: 0, w: w }; if (!top || ++tally[id].n > top.n) top = tally[id]; }
+    var tally = {}, top = null; for (i = 0; i + best.L <= n; i += best.L) { var w = bars.slice(i, i + best.L).map(function (b) { return b.map(function (x) { return x.c; }); }), id = JSON.stringify(w); tally[id] = tally[id] || { n: 0, w: w }; tally[id].n++; if (!top || tally[id].n > top.n) top = tally[id]; }
     var out = []; (top ? top.w : []).forEach(function (b) { b.forEach(function (c) { if (c < 24 && out[out.length - 1] !== c) out.push(c); }); }); return { bars: best.L, chords: out.slice(0, 8) };
   }
 
