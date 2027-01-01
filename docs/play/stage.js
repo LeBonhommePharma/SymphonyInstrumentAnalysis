@@ -129,6 +129,7 @@
   /* ───────── One moment ───────── */
   /**
    * view: { pos, beats (in a bar), length, span (beats of road), bar(i) name of bar i, notes: [{lane, t, d, name, finger, state, gone}],
+   *   chord(beat) the chord that starts there, { text, pc, sure 0..1 } or null, gates: [{ t, text, back }] where a step begins,
    *   lit: {lane: finger}, held: {lane: 1}, say(l) name under a key, hint(l) computer key, sparks: [{lane, at, ok}], now (ms),
    *   word: {lane, text, ok, at}, count, heat 0..3, calm (reduced motion), dim 0..1 while a panel is up }
    */
@@ -151,7 +152,14 @@
       var s = this.far(u(beat)), y = this.yAt(s), bar = beat % view.beats === 0, x0 = this.xAt(L.x, s), x1 = this.xAt(L.x + L.wide, s);
       g.strokeStyle = css(ink.fg, bar ? 0.36 : 0.1); g.lineWidth = bar ? 1.6 * s : 1; g.beginPath(); g.moveTo(x0, y); g.lineTo(x1, y); g.stroke();
       if (bar && beat < view.length) { g.font = "600 " + Math.round(12 * (0.55 + 0.45 * s)) + "px 'JetBrains Mono', monospace"; g.fillStyle = css(ink.muted, 0.9); g.textAlign = "left"; g.textBaseline = "alphabetic"; g.fillText(String(view.bar(beat / view.beats)), x0 + 7 * s, y - 5 * s); }
+      var ch = view.chord && beat < view.length && view.chord(beat); if (ch && y < L.y - 18) this.beside(g, ch.text, x0 - 10 * s, y, s, css(this.tone[ch.pc].rim, 0.45 + 0.55 * ch.sure), "right", 24);
     }
+    // A gate stands where a step begins: the line of light crosses the road and names it.
+    (view.gates || []).forEach(function (q) {
+      if (q.t < view.pos - 0.02 || q.t > view.pos + span * 1.2) return; var s = me.far(u(q.t)), y = me.yAt(s), x0 = me.xAt(L.x, s), x1 = me.xAt(L.x + L.wide, s), c = q.back ? ink.violet : ink.mint; if (y > L.y - 12) return;
+      g.save(); g.globalCompositeOperation = "lighter"; g.globalAlpha = 0.5; g.drawImage(me.puff[q.back ? "fg" : "mint"], x0 - 20, y - 14 * s, x1 - x0 + 40, 28 * s); g.restore();
+      g.strokeStyle = css(mix(c, ink.fg, 0.25)); g.lineWidth = 3 * s; g.beginPath(); g.moveTo(x0, y); g.lineTo(x1, y); g.stroke(); me.beside(g, q.text, x1 + 12 * s, y, s, css(mix(c, ink.fg, q.back ? 0.5 : 0.1)), "left", 17);
+    });
 
     // Far notes first, so a near one stands in front.
     var seen = view.notes.filter(function (n) { return n.t < view.pos + span * 1.22 && n.t + n.d > view.pos - 0.4 && !(n.state === "hit" && n.t + n.d <= view.pos); });
@@ -165,6 +173,12 @@
     if (view.dim) { g.fillStyle = css(ink.ground, view.dim); g.fillRect(0, 0, L.w, L.y - 1); }
     if (view.word) this.word(g, view.word, now);
     if (view.count) this.count(g, view.count, view.beat || 0);
+  };
+
+  /** A word on the shoulder of the road, as big as the road is there. It slides in when the window has no shoulder left. */
+  Stage.prototype.beside = function (g, text, x, y, s, fill, side, size) {
+    var L = this.size, px = Math.max(11, size * (0.35 + 0.65 * s)); g.font = "700 " + px.toFixed(1) + "px 'JetBrains Mono', monospace"; var w = g.measureText(text).width + 8; x = side === "right" ? Math.max(w, x) : Math.min(L.w - w, x);
+    g.textAlign = side; g.textBaseline = "middle"; g.lineJoin = "round"; g.lineWidth = 5; g.strokeStyle = css(this.look.ink.ground, 0.85); g.strokeText(text, x, y); g.fillStyle = fill; g.fillText(text, x, y); g.textBaseline = "alphabetic";
   };
 
   /** A note is a slab of crayon glass with a solid end: the solid end is the moment to play it. */
@@ -277,7 +291,7 @@
 
   /** The whole tune on one thin line, as it was written and as it went: played, missed, still to come. */
   Stage.prototype.ribbon = function (g, w, h, dpr, view) {
-    var ink = this.look.ink, me = this, keys = view.notes.map(function (n) { return n.lane; }), lo = Math.min.apply(null, keys), hi = Math.max.apply(null, keys), rows = Math.max(5, hi - lo + 1); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, w, h);
+    var ink = this.look.ink, me = this, keys = view.notes.length ? view.notes.map(function (n) { return n.lane; }) : [0], lo = Math.min.apply(null, keys), hi = Math.max.apply(null, keys), rows = Math.max(5, hi - lo + 1); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, w, h);
     var x = function (t) { return 2 + t / view.length * (w - 4); }, rh = (h - 8) / rows;
     for (var b = 0; b <= view.length; b += view.beats) { g.fillStyle = css(ink.fg, 0.13); g.fillRect(x(b), 0, 1, h); }
     view.notes.forEach(function (n) {

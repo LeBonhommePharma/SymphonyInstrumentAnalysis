@@ -29,7 +29,6 @@ I18N.extend({
     playSong_psy: "Prog psy riff", playTip_psy: "E and F are one key apart, and that half step is the dark colour of the style. Start at 60%.",
     playSong_hands: "Both hands", playTip_hands: "Left hand on the pads, right hand on the keys. Learn each one alone first, the page plays the other.",
     playSong_king: "In the Hall of the Mountain King", playTip_king: "Grieg's orchestra starts slow and ends at a run. Do the same: 10% faster after each clean pass.",
-    playTip_file: "{n} notes on your 25 keys, {rest} played for you underneath.", playTip_fold: "{n} of them were out of reach and moved by octaves.",
     playLoop: "Bars {a} to {b}, four times",
 
     playPlugAsk: "Plug in your MPK mini and connect it. No MPK? Click the keys, or type A to K.", playConnect: "Connect the MPK",
@@ -70,8 +69,19 @@ I18N.extend({
     playSet3Say: "The delay is back to 0 ms.", playSetNote: "No MPK here? A to K on a computer keyboard are the keys from the middle C, shift goes one octave down, 1 to 4 are the pads and space starts.",
     playSetPrivacy: "What you play stays in this browser. Nothing is recorded or sent.",
 
-   
-    playFilePick: "Open a MIDI file", playFilePart: "Part to play", playFileBad: "I can't read that file: {why}.", playFileDrums: "drums", playFileTrack: "part {n}",
+    playShelf: "What to play", playShelfTunes: "Lessons", playShelfAny: "Any song", playSteps: "The ten steps",
+    playAnyT: "Any song", playAnyTip: "The page hears the beat and the chords, and starts you on the beat alone. Get a step right and the next one comes. Old steps come back so they stick.", playAnyFirst: "Pick a song first.",
+    playWayTab: "Playing on this computer", playWayTabS: "Pick its tab or your screen, and tick the box that shares the sound", playWayRoom: "Playing in the room", playWayRoomS: "Through the microphone, with the page on headphones", playWayFile: "A file, not playing yet", playWayFileS: "MP3, M4A, WAV or MIDI, read whole before you start",
+    playNowTab: "Playing on this computer", playNowRoom: "Playing in the room", playLiveTip: "The song plays on by itself. Give the page a few seconds of it to find the beat.", playOther: "Another song", playBackSong: "Back", playHeard: "Heard before",
+    playFrom: "You start at step {n}: {step}.", playPinned: "It stays on step {n}: {step}. Press the number again to climb.", playHave: "{n}% sure you have it",
+    playAbout: "{key}, {bpm} beats a minute. It goes round on {chords}.", playMajor: "{k} major", playMinor: "{k} minor",
+    playReading: "Reading the song, {n}%", playHearT: "Listening", playHearing: "Finding the beat. It takes about six seconds of music.", playQuiet: "I hear nothing. Is the song playing, and is its sound shared?",
+    playNoBeat: "no steady beat in it", playNoNotes: "no notes in it but drums", playNoShare: "Nothing was shared. Pick the song again and allow it.", playNoTabSound: "That came without sound. Pick the song's tab again and tick the box that shares its audio.", playNoMic: "No microphone found.",
+    playCount: "In {n}", playChord: "chord", playChordN: "next", playStep: "Step", playEasier: "Easier", playHarder: "Harder", playBeatFix: "If the beat is wrong", playBeatSlow: "Beat ÷ 2", playBeatFast: "Beat × 2", playOne: "Bar starts here",
+    playStep_beat: "Find the beat", playStep_root: "One note", playStep_drum: "Kick and snare", playStep_bass: "Bass line", playStep_two: "Two notes", playStep_three: "Full chords", playStep_comp: "Its rhythm", playStep_broken: "Broken chords", playStep_hands: "Both hands", playStep_line: "A tune over it", playStep_tune: "The tune",
+    playHow_beat: "Pad 1 on every beat.", playHow_root: "The chord's own note, held until it changes.", playHow_drum: "Pad 1, pad 2, pad 1, pad 2.", playHow_bass: "The same note, then the fifth above it with your little finger.", playHow_two: "Add the third. That note makes the chord glad or sad.", playHow_three: "Three fingers land together. Move only the ones that have to.", playHow_comp: "The same chords, where the song leans.", playHow_broken: "One finger after the other, up and back down.", playHow_hands: "Left hand on the pads, right hand on the chord.", playHow_line: "Notes of the chord on the first beat, steps between them.", playHow_tune: "The part you picked, as written.",
+    playBackAgain: "An old step, to keep it fresh.", playClimbed: "You climbed from {a} to {b}.", playStayed: "You are on {a}.", playDoGoOn: "Go on with the song", playDoKept: "Play it without the song",
+    playFilePart: "Part to play", playFileBad: "I can't read that file: {why}.", playFileDrums: "drums", playFileTrack: "part {n}",
   },
   fr: {
     playTitleTag: "Jouer : apprendre le MPK mini | Symphony Instrument Analysis",
@@ -102,7 +112,6 @@ I18N.extend({
     playSong_psy: "Riff prog psy", playTip_psy: "Mi et fa se touchent, et ce demi-ton fait la couleur sombre du style. Commence à 60 %.",
     playSong_hands: "Les deux mains", playTip_hands: "Main gauche sur les pads, main droite sur les touches. Apprends-les séparément, la page joue l’autre.",
     playSong_king: "Dans l’antre du roi de la montagne", playTip_king: "L’orchestre de Grieg part lentement et finit en courant. Fais pareil : 10 % de plus après chaque passage propre.",
-    playTip_file: "{n} notes sur tes 25 touches, {rest} jouées pour toi en dessous.", playTip_fold: "{n} étaient hors de portée et ont changé d’octave.",
     playLoop: "Mesures {a} à {b}, quatre fois",
 
     playPlugAsk: "Branche ton MPK mini et connecte-le. Pas de MPK ? Clique les touches, ou tape de A à K.", playConnect: "Connecter le MPK",
@@ -143,7 +152,18 @@ I18N.extend({
     playSet3Say: "Le délai est revenu à 0 ms.", playSetNote: "Pas de MPK ? Sur un clavier d’ordinateur, la rangée du milieu donne les touches depuis le do du milieu, majuscule descend d’une octave, 1 à 4 sont les pads et la barre d’espace lance.",
     playSetPrivacy: "Ce que tu joues reste dans ce navigateur. Rien n’est enregistré ni envoyé.",
 
-   
-    playFilePick: "Ouvrir un fichier MIDI", playFilePart: "Partie à jouer", playFileBad: "Je ne peux pas lire ce fichier : {why}.", playFileDrums: "batterie", playFileTrack: "partie {n}",
+    playShelf: "Quoi jouer", playShelfTunes: "Leçons", playShelfAny: "Toute chanson", playSteps: "Les dix marches",
+    playAnyT: "N’importe quelle chanson", playAnyTip: "La page entend le temps et les accords, et commence par le temps seul. Une marche réussie amène la suivante. Les anciennes reviennent pour rester.", playAnyFirst: "Choisis d’abord une chanson.",
+    playWayTab: "Elle joue sur cet ordinateur", playWayTabS: "Choisis son onglet ou ton écran, et coche la case qui partage le son", playWayRoom: "Elle joue dans la pièce", playWayRoomS: "Par le micro, avec la page au casque", playWayFile: "Un fichier, pas encore en lecture", playWayFileS: "MP3, M4A, WAV ou MIDI, lu en entier avant de commencer",
+    playNowTab: "Elle joue sur cet ordinateur", playNowRoom: "Elle joue dans la pièce", playLiveTip: "La chanson joue toute seule. Laisse-lui quelques secondes pour trouver le temps.", playOther: "Une autre chanson", playBackSong: "Retour", playHeard: "Déjà entendues",
+    playFrom: "Tu commences à la marche {n} : {step}.", playPinned: "Ça reste à la marche {n} : {step}. Appuie encore sur le numéro pour monter.", playHave: "sûr à {n} % que tu l’as",
+    playAbout: "{key}, {bpm} temps par minute. Elle tourne sur {chords}.", playMajor: "{k} majeur", playMinor: "{k} mineur",
+    playReading: "Je lis la chanson, {n} %", playHearT: "J’écoute", playHearing: "Je cherche le temps. Il me faut environ six secondes de musique.", playQuiet: "Je n’entends rien. Est-ce que la chanson joue, et son audio est-il partagé ?",
+    playNoBeat: "pas de temps régulier dedans", playNoNotes: "aucune note, sauf de la batterie", playNoShare: "Rien n’a été partagé. Choisis encore la chanson et permets-le.", playNoTabSound: "C’est venu sans le son. Choisis encore l’onglet et coche la case qui partage son audio.", playNoMic: "Aucun micro trouvé.",
+    playCount: "En {n}", playChord: "accord", playChordN: "ensuite", playStep: "Marche", playEasier: "Plus facile", playHarder: "Plus dur", playBeatFix: "Si le temps est faux", playBeatSlow: "Temps ÷ 2", playBeatFast: "Temps × 2", playOne: "La mesure commence ici",
+    playStep_beat: "Trouver le temps", playStep_root: "Une note", playStep_drum: "Kick et caisse", playStep_bass: "Ligne de basse", playStep_two: "Deux notes", playStep_three: "Accords complets", playStep_comp: "Son rythme", playStep_broken: "Accords brisés", playStep_hands: "Les deux mains", playStep_line: "Un air par-dessus", playStep_tune: "L’air",
+    playHow_beat: "Pad 1 sur chaque temps.", playHow_root: "La note de l’accord, tenue jusqu’au suivant.", playHow_drum: "Pad 1, pad 2, pad 1, pad 2.", playHow_bass: "La même note, puis la quinte au-dessus avec le petit doigt.", playHow_two: "Ajoute la tierce. C’est elle qui rend l’accord gai ou triste.", playHow_three: "Trois doigts tombent ensemble. Ne bouge que ceux qui doivent bouger.", playHow_comp: "Les mêmes accords, là où la chanson appuie.", playHow_broken: "Un doigt après l’autre, vers le haut puis vers le bas.", playHow_hands: "Main gauche sur les pads, main droite sur l’accord.", playHow_line: "Une note de l’accord sur le premier temps, des pas entre elles.", playHow_tune: "La partie que tu as choisie, telle qu’écrite.",
+    playBackAgain: "Une ancienne marche, pour la garder fraîche.", playClimbed: "Tu es monté de {a} à {b}.", playStayed: "Tu en es à {a}.", playDoGoOn: "Continuer avec la chanson", playDoKept: "La jouer sans la chanson",
+    playFilePart: "Partie à jouer", playFileBad: "Je ne peux pas lire ce fichier : {why}.", playFileDrums: "batterie", playFileTrack: "partie {n}",
   },
 });

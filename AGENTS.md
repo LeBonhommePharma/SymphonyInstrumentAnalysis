@@ -35,6 +35,11 @@ See [`README.md`](README.md), [`ios/README.md`](ios/README.md), and [`web/README
 - **Play-along** (`docs/play/`): learn the 25-key AKAI MPK mini. Plain scripts, no build:
   `midi.js` (what the hardware sends), `score.js` (lessons, judge, reading), `sound.js`,
   `stage.js` (draws one frame of the road and the keys), `words.js` (EN/FR), `app.js` (the page).
+  The "Any song" shelf: `hear.js` (sound to beats, bars, chords and key; the same reading runs on a
+  whole file or every beat on the last 40 s of a live stream), `climb.js` (a chord chart to notes
+  for ten steps, and which step comes next), `deck.js` (plays a recording slower at its own pitch,
+  takes the sound of a tab or the room), `follow.js` (that shelf's page). Sound is read in the page
+  and never stored or sent: only the chords of the last five songs stay, in this browser.
   `keys.webp` and `pads.webp` are path-traced: five rows (up, white lit, black lit, both again
   pressed) and three pads (up, lit, pressed); the lit ones are neutral and take their crayon at
   runtime. Notes use the pinned pitch crayons (`check_palette.py` reads its list). Self-test, no install: `node scripts/play_selftest.js`.

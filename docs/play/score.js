@@ -137,7 +137,7 @@
         });
       });
     }
-    return finish({ id: song.id, part: song.part, loop: [a, b], bpm: song.bpm, beats: song.beats, voice: song.voice, low: song.low, title: song.title, notes: out, auto: auto, length: len * n });
+    return finish({ id: song.id, part: song.part, follow: song.follow, loop: [a, b], bpm: song.bpm, beats: song.beats, voice: song.voice, low: song.low, title: song.title, notes: out, auto: auto, length: len * n });
   }
 
   /* ───────── The judge ───────── */
@@ -146,8 +146,13 @@
   function Take(song, mode, speed, lag) {
     this.song = song; this.mode = mode; this.speed = speed; this.lag = lag || 0; // lag: seconds the setup adds to every hit
     this.spb = 60 / (song.bpm * speed);
-    var last = {}, self = this;
-    this.notes = song.notes.map(function (n) { return { i: n.i, t: n.t, d: n.d, lane: lane(n), state: "", err: null }; });
+    this.notes = []; this.groups = []; this.lay(0);
+    this.at = 0; this.slips = []; this.points = 0; this.streak = 0; this.best = 0; this.next = 0;
+  }
+  /** Read the song's notes again: the first `keep` stand as they were judged, the rest are new. */
+  Take.prototype.lay = function (keep) {
+    var last = {}, self = this, was = this.groups;
+    this.notes = this.notes.slice(0, keep).concat(this.song.notes.slice(keep).map(function (n) { return { i: n.i, t: n.t, d: n.d, lane: lane(n), state: "", err: null }; }));
     // A window never reaches half way to the next note on the same key, so one hit has one meaning at any tempo.
     this.notes.forEach(function (n) {
       n.w = WIDE; var b = last[n.lane];
@@ -157,9 +162,13 @@
     this.groups = []; // notes that start together, for the mode that waits
     this.notes.forEach(function (n) {
       var g = self.groups[self.groups.length - 1];
-      if (g && Math.abs(g.t - n.t) < 1e-6) g.notes.push(n); else self.groups.push({ t: n.t, notes: [n], clean: true });
+      if (g && Math.abs(g.t - n.t) < 1e-6) g.notes.push(n); else { var old = was[self.groups.length]; self.groups.push({ t: n.t, notes: [n], clean: old && old.t === n.t ? old.clean : true }); }
     });
-    this.at = 0; this.slips = []; this.points = 0; this.streak = 0; this.best = 0; this.next = 0;
+  };
+  /** New notes from beat `from` on, in the song and in the take that is playing it. */
+  function relay(song, take, from, list) {
+    var keep = song.notes.filter(function (n) { return n.t < from - 1e-6; }); list = list.filter(function (n) { return n.t >= from - 1e-6; }).sort(function (a, b) { return a.t - b.t || lane(a) - lane(b); });
+    song.notes = keep.concat(list); song.notes.forEach(function (n, i) { n.i = i; }); if (take) take.lay(keep.length); return song;
   }
   Take.prototype.multiplier = function () { return 1 + Math.min(3, Math.floor(this.streak / 10)); };
   Take.prototype.good = function (grade) {
@@ -356,7 +365,7 @@
     return song;
   }
 
-  var api = { KEYS: KEYS, LOW: LOW, SONGS: SONGS, write: write, lane: lane, section: section, Take: Take, reading: reading, entropy: entropy, slots: slots, SLOTS: SLOTS, SLOT: SLOT, WIDE: WIDE, CLOSE: CLOSE, parseSmf: parseSmf, bestTrack: bestTrack, fromSmf: fromSmf };
+  var api = { KEYS: KEYS, LOW: LOW, SONGS: SONGS, write: write, lane: lane, section: section, finish: finish, relay: relay, Take: Take, reading: reading, entropy: entropy, slots: slots, SLOTS: SLOTS, SLOT: SLOT, WIDE: WIDE, CLOSE: CLOSE, parseSmf: parseSmf, bestTrack: bestTrack, fromSmf: fromSmf };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else global.PLAY_SCORE = api;
 })(typeof window !== "undefined" ? window : globalThis);

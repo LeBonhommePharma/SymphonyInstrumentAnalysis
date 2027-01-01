@@ -23,17 +23,20 @@
   /* ───────── What the page remembers, in this browser only ───────── */
   var KEEP = "symphony-play";
   var kept = (function () { try { return JSON.parse(localStorage.getItem(KEEP)) || {}; } catch (e) { return {}; } })();
-  kept.songs = kept.songs || {};
+  kept.songs = kept.songs || {}; kept.any = kept.any || { mode: "time", speed: 1 };
   function keep() { try { localStorage.setItem(KEEP, JSON.stringify(kept)); } catch (e) { /* a private window: nothing is kept */ } }
   function log(id) { return kept.songs[id] = kept.songs[id] || { heard: 0, found: 0, time: 0, runs: [] }; }
 
   var SPEEDS = [0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1, 1.1, 1.2];
   var S = {
-    base: null, song: null, loop: null, file: null, hands: "both",
-    mode: kept.mode || "wait", speed: kept.speed || 0.6, names: kept.names || (I18N.lang === "fr" ? "do" : "abc"), click: kept.click !== false, lag: kept.lag || 0,
+    shelf: "tunes", base: null, song: null, loop: null, hands: "both",
+    mode: kept.mode || "wait", speed: kept.speed || 0.6, names: kept.names || (I18N.lang === "fr" ? "do" : "abc"), click: kept.click !== false,
     run: null, take: null, next: null, mine: 0.9, under: 0.7
   };
-  var mpk = new M.Mpk(kept.mpk), smf = null, smfName = "";
+  var mpk = new M.Mpk(kept.mpk), F; // F: any song, follow.js
+  /** The two shelves keep their own mode and speed, and a song caught from outside its own delay. */
+  function mine() { return S.shelf === "any" ? kept.any : kept; }
+  function lagOf() { return S.song && S.song.live ? "lagLive" : "lag"; }
 
   /* ───────── Sound ───────── */
   var sound = null, waking = null, early = [], hearing = null;
@@ -91,24 +94,25 @@
   function blank(w, h) { var c = document.createElement("canvas"); c.width = w; c.height = h; return c; }
   /** Fit the stage to the window. Nothing is stretched: the road, the keys and the names are laid out again. */
   function layout() {
-    if (!S.song) return;
     var b = size(box, 1080, 760), dpr = Math.min(2, window.devicePixelRatio || 1);
     if (!stage) stage = new PLAY_STAGE.Stage(road, blank, { ink: { ground: token("bg"), fg: token("fg"), muted: token("fg-muted"), mint: token("mint"), violet: token("violet"), fail: token("state-fail-text"), pad: token("magnesium") }, crayons: CRAYONS });
     stage.look.keys = picture("pixKeys"); stage.look.pads = picture("pixPads");
-    var L = stage.layout(b.w, b.h, dpr, { keys: S.song.hasKeys, pads: S.song.hasPads }, Math.min(96, b.h * 0.14));
+    var L = stage.layout(b.w, b.h, dpr, { keys: !S.song || S.song.hasKeys, pads: !S.song || S.song.hasPads }, Math.min(96, b.h * 0.14));
     box.style.setProperty("--keys", L.kh + "px");
     ribbon.width = Math.round(b.w * dpr); ribbon.height = Math.round(24 * dpr);
   }
   /** What is on the road: one entry per note, in the words the person chose. */
   function notes() {
+    if (!S.song) { V = { beats: 4, length: 64, span: 6, calm: calm, notes: [], bar: function () { return ""; }, say: function (l) { return l >= 100 ? t("playPad" + (l - 100)) : noteName(P.LOW + l, l % 12 === 0); } }; return; }
     var s = S.song, spb = 60 / (s.bpm * S.speed);
     V = { beats: s.beats, length: s.length, calm: calm, span: Math.max(2.5, Math.min(12, 3.4 / spb)), // about three and a half seconds of road
       bar: function (i) { return (s.loop ? s.loop[0] + i % (s.loop[1] - s.loop[0]) : i) + 1; }, say: function (l) { return l >= 100 ? t("playPad" + (l - 100)) : noteName(low() + l, l % 12 === 0); },
       notes: s.notes.map(function (n) { var pad = n.k === undefined; return { lane: P.lane(n), t: n.t, d: pad ? 0 : n.d, i: n.i, state: "", name: pad ? String(n.p + 1) : S.names === "finger" ? (n.f ? String(n.f) : "") : noteName(low() + n.k), finger: n.f && S.names !== "finger" ? String(n.f) : "" }; }) };
+    if (s.follow) F.dress(V);
   }
   /** The keys to press next, and the finger for each. */
   function wanted() {
-    var want = {}, r = S.run, s = S.song;
+    var want = {}, r = S.run, s = S.song; if (!s) return want;
     function put(n) { want[P.lane(n)] = n.f || 0; }
     if (!r) { if (box.dataset.state !== "done") firstGroup(s.notes, 0).forEach(put); }
     else if (r.mode === "wait") { var g = S.take.groups[S.take.at]; if (g) g.notes.forEach(function (n) { if (!n.state) put(s.notes[n.i]); }); }
@@ -123,7 +127,7 @@
     V.notes.forEach(function (n) { n.state = k ? k.notes[n.i].state || "" : r && r.pos > n.t ? "hit" : ""; });
     sparks = sparks.filter(function (e) { return now - e.at < 520; }); V.sparks = sparks; if (word && now - word.at > 700) word = null;
     V.dim = r ? 0 : 0.78; V.hint = !r && typed && box.dataset.mpk !== "on" ? hint : null;
-    V.count = r && r.mode !== "wait" && r.pos < 0 ? String(Math.min(Math.max(2, S.song.beats), Math.ceil(-r.pos))) : ""; V.beat = r ? r.pos - Math.floor(r.pos) : 0;
+    V.count = r && r.mode !== "wait" && !S.song.live && r.pos < 0 ? String(Math.min(Math.max(2, S.song.beats), Math.ceil(-r.pos))) : ""; V.beat = r ? r.pos - Math.floor(r.pos) : 0;
     stage.draw(V); stage.ribbon(ribbon.getContext("2d"), stage.size.w, 24, stage.size.dpr, V);
   }
   /** While nothing runs, draw only as long as something still glows. */
@@ -133,7 +137,7 @@
   }
   function drawRoad() { layout(); notes(); paintStage(); }
   function verdict(l, text, ok) { word = { lane: l, text: text, ok: ok, at: performance.now() }; if (ok) sparks.push({ lane: l, at: word.at, ok: true }); stir(); }
-  function show(state) { box.dataset.state = state; box.dataset.mode = S.mode; if (state !== "ready") panel(false); }
+  function show(state) { box.dataset.state = state; box.dataset.live = S.song && S.song.live ? "on" : "off"; $("hearing").hidden = true; box.dataset.hears = ""; box.dataset.mode = S.mode; if (state !== "ready") panel(false); }
 
   /* ───────── Words on the page ───────── */
   function coach(text) { box.querySelectorAll(".coach").forEach(function (e) { e.textContent = text; }); }
@@ -146,28 +150,29 @@
     else if (k.mode === "wait") { var g = k.groups.slice(0, k.at); $("right").textContent = g.length ? pct(g.filter(function (x) { return x.clean; }).length / g.length) : "—"; }
     else $("right").textContent = pct(done.filter(function (n) { return n.state === "hit"; }).length / done.length);
   }
-  function idle() { var pads = S.song && !S.song.hasKeys; coach(t({ listen: "playSayListen", wait: pads ? "playSayWaitPads" : "playSayWait", time: pads ? "playSayTimePads" : "playSayTime" }[S.mode])); }
+  function idle() { if (!S.song || S.song.follow) { F.said = ""; if (!F.busy) coach(""); return; } var pads = !S.song.hasKeys; coach(t({ listen: "playSayListen", wait: pads ? "playSayWaitPads" : "playSayWait", time: pads ? "playSayTimePads" : "playSayTime" }[S.mode])); }
 
-  /** The way in: one stone per tune, its ring closing as the tune is heard, found, then played in time. */
+  /** The way in: one stone per tune, its ring closing as the tune is heard, found, then played in time. On the other shelf, one per step. */
   function paintPath() {
-    var row = $("path"), part = ""; row.replaceChildren();
-    P.SONGS.concat(S.file ? [S.file] : []).forEach(function (s, i) {
+    var row = $("path"), part = ""; row.replaceChildren(); if (S.shelf === "any") { F.path(row); return; }
+    P.SONGS.forEach(function (s, i) {
       var b = html("button", "stone" + (part && s.part !== part ? " new" : "")), g = kept.songs[s.id] || {}, ok = [g.heard, g.found >= 0.9, g.time >= 0.8], ring = svg("svg", { viewBox: "0 0 44 44", "aria-hidden": "true" }); part = s.part;
       ok.forEach(function (on, j) { ring.append(svg("circle", { cx: 22, cy: 22, r: 20, pathLength: 3, "stroke-dasharray": "0.86 2.14", "stroke-dashoffset": -j - 0.07, class: on ? "on" : "" })); });
       b.type = "button"; b.dataset.id = s.id; b.title = songName(s); b.setAttribute("aria-current", String(S.base === s));
       b.setAttribute("aria-label", songName(s) + ". " + ok.map(function (on, j) { return t("playDot" + (j + 1)) + ": " + t(on ? "playDone" : "playToDo"); }).join(", "));
-      b.append(ring, html("span", "", s === S.file ? "♪" : String(i + 1))); b.onclick = function () { choose(s); }; row.append(b);
+      b.append(ring, html("span", "", String(i + 1))); b.onclick = function () { choose(s); }; row.append(b);
     });
-    var open = html("button", "stone new open", "+"); open.type = "button"; open.title = t("playFilePick"); open.setAttribute("aria-label", t("playFilePick")); open.onclick = function () { $("file").click(); }; row.append(open);
   }
   function paint() {
-    var s = S.song;
-    $("songT").textContent = $("songS").textContent = songName(S.base);
-    $("tip").textContent = s.loop ? t("playLoop", { a: s.loop[0] + 1, b: s.loop[1] })
-      : s.id === "file" ? t("playTip_file", { n: s.notes.length, rest: s.auto.length }) + (S.base.folded ? " " + t("playTip_fold", { n: S.base.folded }) : "") : t("playTip_" + s.id);
-    press($("mode"), S.mode); press($("names"), S.names); press($("hands"), S.hands);
-    $("hands").hidden = !(S.base.hasKeys && S.base.hasPads); $("partBox").hidden = !(s.id === "file" && smf && smf.tracks.length > 1);
-    $("speed").textContent = pct(S.speed); $("click").checked = S.click;
+    var s = S.song, any = S.shelf === "any"; box.dataset.shelf = S.shelf; press($("shelf"), S.shelf); $("path").setAttribute("aria-label", t(any ? "playSteps" : "playPath")); $("back").lastElementChild.textContent = t(any ? "playBackSong" : "playBack");
+    press($("mode"), S.mode); press($("names"), S.names); press($("hands"), S.hands); $("speed").textContent = pct(S.speed); $("click").checked = S.click;
+    ["ways", "heard", "other", "partBox", "fix"].forEach(function (id) { $(id).hidden = true; }); ["start", "how", "mode", "pace"].forEach(function (id) { $(id).hidden = false; }); $("hands").hidden = true;
+    if (any) F.paint();
+    else {
+      $("songT").textContent = $("songS").textContent = songName(S.base);
+      $("tip").textContent = s.loop ? t("playLoop", { a: s.loop[0] + 1, b: s.loop[1] }) : t("playTip_" + s.id); $("hands").hidden = !(S.base.hasKeys && S.base.hasPads);
+    }
+    if (any && s && s.loop) $("tip").textContent = t("playLoop", { a: s.loop[0] + 1, b: s.loop[1] });
     paintPath(); reads(); drawRoad(); if (!S.run) idle();
   }
 
@@ -188,77 +193,102 @@
   function choose(song, loop) {
     stop(true); show("ready"); forget(); if (S.base !== song) S.hands = "both";
     S.base = song; S.loop = loop || null;
-    var s = oneHand(song, S.hands); S.song = loop ? P.section(s, loop[0], loop[1], 4) : s;
-    if (song.id !== "file") { kept.last = song.id; keep(); }
+    var s = song.follow ? song : oneHand(song, S.hands); S.song = loop ? P.section(s, loop[0], loop[1], 4) : s;
+    if (song.follow) { S.song.hasKeys = S.song.hasPads = true; if (loop && song.follow.pcm) S.song.auto = []; } else { kept.last = song.id; keep(); }
     paint();
   }
-  function setMode(m) { stop(true); show("ready"); S.mode = kept.mode = m; forget(); keep(); paint(); }
-  function setSpeed(v) { stop(true); show("ready"); S.speed = kept.speed = v; forget(); keep(); paint(); }
+  /** Lessons, or any song. */
+  function shelf(name) {
+    if (name === S.shelf) return; stop(true); show("ready"); forget(); S.shelf = kept.shelf = name; S.mode = mine().mode || "wait"; S.speed = mine().speed || 0.6; $("fileSay").textContent = ""; keep();
+    if (name === "tunes") { F.close(); choose(lesson()); } else { S.base = S.song = S.loop = null; paint(); }
+  }
+  function lesson() { return P.SONGS.filter(function (s) { return s.id === kept.last; })[0] || P.SONGS[0]; }
+  function setMode(m) { stop(true); show("ready"); S.mode = mine().mode = m; forget(); keep(); paint(); }
+  function setSpeed(v) { stop(true); show("ready"); S.speed = mine().speed = v; forget(); keep(); paint(); }
   function stepSpeed(d) { var i = 0; SPEEDS.forEach(function (v, j) { if (Math.abs(v - S.speed) < Math.abs(SPEEDS[i] - S.speed)) i = j; }); setSpeed(SPEEDS[Math.max(0, Math.min(SPEEDS.length - 1, i + d))]); }
-  function step(d) { var i = P.SONGS.indexOf(S.base); choose(P.SONGS[(i + d + P.SONGS.length) % P.SONGS.length]); }
+  function step(d) { if (S.shelf === "any") { F.turn(d); return; } var i = P.SONGS.indexOf(S.base); choose(P.SONGS[(i + d + P.SONGS.length) % P.SONGS.length]); }
 
   /* ───────── Starting, running, ending ───────── */
   function start() {
+    if (!S.song) { coach(t("playAnyFirst")); return Promise.resolve(); }
+    if (S.song.follow && !S.loop && box.dataset.state === "done") choose(F.song(F.src)); // from the step you have reached
+    var s = S.song, src = s.follow; if (src && src.gone) { F.listen(src.kind); return Promise.resolve(); }
     stop(true); forget(); sparks = []; word = null; if (box.dataset.state === "done") { show("ready"); idle(); paintStage(); }
     if (box.scrollIntoView) box.scrollIntoView({ block: "end" }); // started from a pad, the page may be anywhere
     var token = S.starting = {};
     return audible().then(function () {
       if (S.starting !== token) return;
       S.starting = null;
-      var s = S.song, spb = 60 / (s.bpm * S.speed), r = { mode: S.mode, spb: spb, pos: -0.25, last: performance.now() };
-      S.take = S.mode === "listen" ? null : new P.Take(s, S.mode, S.speed, S.lag);
-      if (r.mode !== "wait") {
+      var live = !!s.live, mode = live ? "time" : S.mode, speed = live ? 1 : S.speed, spb = 60 / (s.bpm * speed), r = { mode: mode, spb: spb, pos: live ? -1 : -0.25, last: performance.now() };
+      S.take = mode === "listen" ? null : new P.Take(s, mode, speed, kept[lagOf()] || 0);
+      if (src && src.pcm && sound) { r.deck = new PLAY_DECK.Deck(sound.ctx, src.pcm, F.seconds(src, s.loop)); r.deck.volume(S.under); }
+      if (live) src.begin();
+      else if (r.mode !== "wait") {
         var now = sound ? sound.ctx.currentTime : performance.now() / 1000, bar = Math.max(2, s.beats), list = [], b;
         r.t0 = now + 0.2 + bar * spb; r.pos = -bar;
-        for (b = -bar; b < (S.click ? s.length : 0); b++) list.push({ c: "tick", v: b < 0 ? 0.9 : 0.5, up: ((b % s.beats) + s.beats) % s.beats === 0, t: b });
+        for (b = -bar; b < (S.click && !src ? s.length : 0); b++) list.push({ c: "tick", v: b < 0 ? 0.9 : 0.5, up: ((b % s.beats) + s.beats) % s.beats === 0, t: b }); // a song brings its own beat
         s.auto.forEach(function (a, i) { list.push(a.p !== undefined ? { c: "drum", p: a.p, v: a.v, auto: true, t: a.t } : { c: "on", n: a.n, v: a.v, voice: a.voice, d: a.d * spb, auto: true, id: "a" + i, t: a.t }); });
         if (r.mode === "listen") s.notes.forEach(function (n) { list.push(n.k === undefined ? { c: "drum", p: n.p, v: 0.8, t: n.t } : { c: "on", n: s.low + n.k, v: 0.75, voice: s.voice, d: n.d * spb * 0.92, auto: true, id: "n" + n.i, t: n.t }); });
         list.forEach(function (m) { m.at = frameOf(r.t0 + m.t * spb); delete m.t; });
-        send({ list: list });
+        send({ list: list }); if (r.deck) r.deck.play(-bar, r.t0 - bar * spb, spb);
       }
-      S.run = r; show("playing"); reads(); idle(); paintStage(); requestAnimationFrame(tick);
+      S.run = r; if (live) $("songS").textContent = s.title; show("playing"); reads(); idle(); paintStage(); requestAnimationFrame(tick);
     });
   }
+  function hush(r) { if (r.deck) r.deck.stop(); if (S.song && S.song.live) S.song.follow.rest(); send({ c: "clear" }); }
   function stop(quiet) {
     S.starting = null; if (!S.run) return;
-    S.run = null; send({ c: "clear" }); word = null; sparks = []; show("ready");
+    var r = S.run; if (!quiet && S.song.follow && S.take && S.take.notes.some(function (n) { return n.state; })) { end(); return; } // a song is long: what was played of it still counts
+    S.run = null; hush(r); word = null; sparks = []; show("ready");
     if (!quiet) { forget(); reads(); idle(); paintStage(); }
   }
+  /** Stop a song here and read what was played of it. */
+  function end() {
+    var r = S.run, s = S.song, k = S.take; if (!r) return; if (!k || !k.notes.some(function (n) { return n.state; })) { stop(true); leave(); return; }
+    var to = r.mode === "wait" ? (k.groups[k.at] ? k.groups[k.at].t : s.length) : r.pos; P.relay(s, k, to, []); k.next = Math.min(k.next, k.notes.length); s.length = Math.max(1, Math.ceil(to / s.beats)) * s.beats; s.bars = s.length / s.beats; notes(); finish();
+  }
   /** From a result back to the tunes. */
-  function leave() { forget(); show("ready"); reads(); idle(); paintStage(); $("start").focus({ preventScroll: true }); }
+  function leave() { forget(); show("ready"); if (S.song && S.song.follow) { choose(F.song(F.src)); } reads(); idle(); paintStage(); $("start").focus({ preventScroll: true }); }
   function toggle() { if (S.run || S.starting) stop(); else start(); }
 
   function tick(ms) {
     var r = S.run; if (!r) return;
     var now = performance.now(), s = S.song;
-    if (r.mode === "wait") {
-      // The road runs up to the next note and stands there until the right key goes down.
-      var g = S.take.groups[S.take.at], to = g ? g.t : s.length, dt = Math.min(0.1, (now - r.last) / 1000), gap = to - r.pos;
-      r.pos = Math.min(to, r.pos + dt / r.spb * Math.max(1, 2.5 * gap)); r.last = now; // the further behind your hand, the faster it runs
+    if (s.live) {
+      var on = F.live(r, now); $("hearing").hidden = on; box.dataset.hears = on ? "yes" : "no"; if (!on) $("hearS").textContent = t(F.quiet ? "playQuiet" : "playHearing"); if (!V) notes();
+      if (on) { passed(r); F.hud(r.pos); }
+    } else if (r.mode === "wait") {
+      // The road runs up to the next note and stands there until the right key goes down. A recording runs and stands with it.
+      var g = S.take.groups[S.take.at], to = g ? g.t : s.length, dt = Math.min(0.1, (now - r.last) / 1000), gap = to - r.pos, d = r.deck; r.last = now;
+      if (d) {
+        if (gap > 1e-3 && !d.on) { r.t0 = sound.ctx.currentTime + 0.03 - r.pos * r.spb; d.play(r.pos, r.t0 + r.pos * r.spb, r.spb); }
+        if (d.on) { r.pos = Math.max(r.pos, Math.min(to, (heardAt(now) - r.t0) / r.spb)); if (r.pos >= to - 1e-3) { r.pos = to; if (g) d.stop(); } else d.pump(); }
+      } else r.pos = Math.min(to, r.pos + dt / r.spb * Math.max(1, 2.5 * gap)); // the further behind your hand, the faster it runs
       if (!g && r.pos >= Math.min(s.length, S.take.groups[S.take.groups.length - 1].t + 1) - 1e-6) { finish(); return; }
     } else {
-      r.pos = (heardAt(now) - r.t0) / r.spb;
-      if (S.take) { var gone = S.take.pass(r.pos); if (gone.length) { verdict(gone[0].lane, t("playMiss"), false); reads(); } }
+      r.pos = (heardAt(now) - r.t0) / r.spb; if (r.deck) r.deck.pump();
+      if (S.take) passed(r);
       if (r.pos >= s.length + 0.25 / r.spb) { finish(); return; }
     }
+    if (s.follow && !s.live) { F.steer(r); F.hud(r.pos); }
     paintStage(); requestAnimationFrame(tick);
   }
+  function passed(r) { var gone = S.take.pass(r.pos); if (gone.length) { verdict(gone[0].lane, t("playMiss"), false); reads(); } }
 
   function finish() {
-    var r = S.run, k = S.take, s = S.song, g = log(S.base.id); if (k) k.pass(s.length + 100);
-    S.run = null; send({ c: "clear" }); word = null; show("done");
+    var r = S.run, k = S.take, s = S.song, src = s.follow, g = src ? src.log = src.log || { runs: [] } : log(S.base.id); if (k) k.pass(s.length + 100);
+    S.run = null; hush(r); word = null; show("done"); if (src) F.done();
     var whole = !s.loop && S.hands === "both", read = null;
     if (r.mode === "listen") g.heard = 1;
     else {
       read = P.reading(k);
-      if (whole && r.mode === "wait") g.found = Math.max(g.found, read.right);
+      if (whole && r.mode === "wait") g.found = Math.max(g.found || 0, read.right);
       if (whole && r.mode === "time") {
-        if (S.speed >= 1 - 1e-9) g.time = Math.max(g.time, read.right);
-        g.runs.push({ at: Date.now(), speed: S.speed, right: read.right, spread: read.spread, bits: read.bits }); g.runs = g.runs.slice(-40);
+        if (S.speed >= 1 - 1e-9) g.time = Math.max(g.time || 0, read.right);
+        g.runs.push({ at: Date.now(), speed: s.live ? 1 : S.speed, right: read.right, spread: read.spread, bits: read.bits }); g.runs = g.runs.slice(-40);
       }
     }
-    if (S.base.id === "file") delete kept.songs.file;
-    keep(); paintPath(); reads(); paintStage(); showReading(read, g);
+    S.caught = s.live ? F.keep() : null; keep(); paintPath(); reads(); paintStage(); showReading(read, g);
   }
 
   /* ───────── The reading ───────── */
@@ -268,6 +298,7 @@
 
   /** What to do next: the first thing that would help, then the others. */
   function advice(read) {
+    if (S.base.follow) return songAdvice(read);
     var a = [], i = P.SONGS.indexOf(S.base), next = i >= 0 && P.SONGS[i + 1];
     function wait() { return { text: t("playDoWait"), go: function () { S.mode = kept.mode = "wait"; choose(S.base, S.loop); start(); } }; }
     function time(v) { return { text: t("playDoTime", { s: Math.round(v * 100) }), go: function () { S.mode = kept.mode = "time"; S.speed = kept.speed = v; choose(S.base, S.loop); start(); } }; }
@@ -285,6 +316,20 @@
     return a.filter(Boolean).slice(0, 3);
   }
 
+  function songAdvice(read) {
+    var live = S.song.live, a = [], again = { text: t(live ? "playDoGoOn" : "playDoAgain"), go: F.again };
+    function at(v, mode) { return { text: t(mode === "wait" ? "playDoWait" : "playDoTime", { s: Math.round(v * 100) }), go: function () { S.mode = kept.any.mode = mode; S.speed = kept.any.speed = v; keep(); F.again(); } }; }
+    function slower() { return SPEEDS.filter(function (v) { return v < S.speed - 1e-9; }).pop() || S.speed; }
+    function faster() { return SPEEDS.filter(function (v) { return v > S.speed + 1e-9; })[0] || S.speed; }
+    var caught = S.caught, own = caught && { text: t("playDoKept"), go: function () { F.close(); choose(F.song(F.heard(caught))); start(); } };
+    var loop = read && read.worst && !S.loop && S.song.bars > 2 && !live && { text: t("playDoLoop", { a: read.worst[0] + 1, b: read.worst[1] }), go: function () { S.mode = kept.any.mode = "wait"; var w = read.worst; choose(S.base, w); start(); } };
+    if (live) a = [again, own]; else if (S.loop) a = read && read.right < 0.9 ? [{ text: t("playDoAgain"), go: start }, again] : [again, { text: t("playDoAgain"), go: start }]; else if (!read) a = [at(S.speed, "time"), at(S.speed, "wait")];
+    else if (read.mode === "wait") a = read.right >= 0.9 ? [at(S.speed, "time"), again] : [again, loop, at(S.speed, "time")];
+    else if (read.right >= 0.85) a = [S.speed < 1 - 1e-9 ? at(faster(), "time") : again, loop, S.speed < 1 - 1e-9 ? again : null];
+    else a = [read.right >= 0.6 ? again : S.speed > SPEEDS[0] ? at(slower(), "time") : at(S.speed, "wait"), loop, at(S.speed, "wait")];
+    return a.filter(Boolean).slice(0, 3);
+  }
+
   function showReading(read, g) {
     $("reading").hidden = !read; $("more").hidden = !read; S.lastRead = [read, g];
     var next = advice(read); S.next = next[0];
@@ -293,7 +338,7 @@
     $("readT").textContent = t("playReadT_" + grade); $("result").dataset.grade = grade; $("readBig").textContent = read ? pct(read.right) : ""; $("readBig").hidden = !read;
     $("readSay").textContent = !read ? t("playReadHeard") : read.mode === "wait"
       ? t("playReadWait", { hit: S.take.groups.filter(function (x) { return x.clean; }).length, n: S.take.groups.length })
-      : t("playReadTime", { hit: read.hit, n: read.notes, speed: Math.round(100 * S.speed) });
+      : t("playReadTime", { hit: read.hit, n: read.notes, speed: Math.round(100 * read.speed) }); if (read && S.base.follow) $("readSay").textContent += " " + F.story();
     var nums = $("readNums"), timed = !!read && read.mode === "time"; nums.replaceChildren(); nums.hidden = !read; $("timing").hidden = !timed || !read.slots; $("mix").replaceChildren();
     if (!read) return;
     nums.append(number(t("playBest"), String(read.best)));
@@ -304,7 +349,7 @@
       // An average far outside its own error bar is a constant delay, not a shaky hand.
       if (read.hit > 7 && Math.abs(read.mean) > Math.max(0.015, 4 * read.spread / Math.sqrt(read.hit)) && Math.abs(read.mean) > read.spread) {
         var li = html("li", "", t("playLagWhy", { ms: Math.abs(ms), side: t(ms < 0 ? "playEarlyW" : "playLateW") }) + " ");
-        li.append(button(t("playDoLag", { ms: Math.abs(ms) }), function () { S.lag += read.mean; kept.lag = S.lag; keep(); coach(t("playSayLag", { ms: Math.round(S.lag * 1000) })); li.remove(); })); $("mix").append(li);
+        li.append(button(t("playDoLag", { ms: Math.abs(ms) }), function () { var l = lagOf(); kept[l] = (kept[l] || 0) + read.mean; keep(); coach(t("playSayLag", { ms: Math.round(kept[l] * 1000) })); li.remove(); })); $("mix").append(li);
       }
     }
     read.mix.slice(0, 2).forEach(function (m) { $("mix").append(html("li", "", t(m.n === 1 ? "playMix1" : "playMix", { played: laneName(m.played), wanted: laneName(m.wanted), n: m.n }))); });
@@ -356,7 +401,7 @@
   var pedal = false, ringing = {};
   function down(l, v, ms, n, id) {
     if (!sound || sound.ctx.state !== "running") audible().then(function (s) { if (s && !S.run && !S.starting) idle(); });
-    if (l < 100) { held[l] = (held[l] || 0) + 1; ringing[id] = l; pedalled = pedalled.filter(function (x) { return x !== id; }); send({ c: "on", n: n, v: v, voice: S.song.voice, id: id }); }
+    if (l < 100) { held[l] = (held[l] || 0) + 1; ringing[id] = l; pedalled = pedalled.filter(function (x) { return x !== id; }); send({ c: "on", n: n, v: v, voice: S.song ? S.song.voice : "ep", id: id }); }
     else { held[l] = 1; send({ c: "drum", p: l - 100, v: v }); setTimeout(function () { delete held[l]; stir(); }, 130); }
     judge(l, ms); stir();
   }
@@ -370,7 +415,8 @@
     var r = S.run, k = S.take; if (!r || !k) return;
     if (l >= 100 ? !S.song.hasPads : !S.song.hasKeys) return; // the other hand is playing for fun
     if (r.mode === "time" && r.pos < -0.6) return;            // the count-in is not part of the tune
-    var beat = r.mode === "wait" ? r.pos : (heardAt(ms) - r.t0) / r.spb, h = k.hit(l, beat);
+    if (S.song.live && !k.notes.length) return;
+    var beat = r.mode === "wait" ? r.pos : S.song.live ? r.pos + (ms - r.last) / 1000 / r.spb : (heardAt(ms) - r.t0) / r.spb, h = k.hit(l, beat);
     if (h.ok) { verdict(l, t(h.grade === "close" ? "playClose" : h.grade === "early" ? "playEarly" : h.grade === "late" ? "playLate" : "playFound"), true); }
     else if (h.slip) {
       verdict(l, h.slip.wanted === null || h.slip.wanted === l ? t("playExtra") : t("playNot", { played: laneName(l), wanted: laneName(h.slip.wanted) }), false);
@@ -383,13 +429,13 @@
   /** The back row of pads runs the page, so the hands stay on the MPK. */
   function command(i) {
     if (i === 4) step(-1); else if (i === 5) step(1); else if (i === 7) toggle();
-    else if (i === 6) { if (S.next && box.dataset.state === "done") S.next.go(); else start(); }
+    else if (i === 6) { if (S.run && S.song.live) F.one(performance.now()); else if (S.next && box.dataset.state === "done") S.next.go(); else start(); }
   }
   var turned = 0;
   function knob(i, v) {
     if (i === 0) { var n = SPEEDS[Math.min(SPEEDS.length - 1, Math.floor(v * SPEEDS.length))]; if (n !== S.speed && !S.run) { clearTimeout(turned); $("speed").textContent = pct(n); turned = setTimeout(function () { setSpeed(n); }, 120); } }
     else if (i === 1) { S.mine = v; send({ c: "level", mine: v }); }
-    else if (i === 2) { S.under = v; send({ c: "level", under: v }); }
+    else if (i === 2) { S.under = v; send({ c: "level", under: v }); if (S.run && S.run.deck) S.run.deck.volume(v); }
     else if (i === 3) send({ c: "tone", v: v });
   }
   /** One Web MIDI message. e.timeStamp is when the key went down, on the page's own clock. */
@@ -482,19 +528,16 @@
   $("click").onchange = function () { S.click = kept.click = $("click").checked; keep(); };
   $("askFirst").onclick = function () { mpk.ask("first"); $("fixSay").textContent = t("playSayFirst"); };
   $("askPads").onclick = function () { mpk.ask("pads"); $("fixSay").textContent = t("playSayTeach"); };
-  $("noLag").onclick = function () { S.lag = kept.lag = 0; keep(); $("fixSay").textContent = t("playSet3Say"); };
+  $("noLag").onclick = function () { kept.lag = kept.lagLive = 0; keep(); $("fixSay").textContent = t("playSet3Say"); };
 
-  function useTrack(i) { S.file = P.fromSmf(smf, i, smfName); choose(S.file); }
-  function openFile(file) {
-    return file.arrayBuffer().then(function (buf) {
-      smf = P.parseSmf(new Uint8Array(buf)); smfName = file.name.replace(/\.midi?$/i, ""); $("fileSay").textContent = "";
-      var sel = $("part"), best = P.bestTrack(smf); sel.replaceChildren();
-      smf.tracks.forEach(function (tr, i) { var o = html("option", "", (tr.drums ? t("playFileDrums") : tr.name || t("playFileTrack", { n: i + 1 })) + " (" + tr.notes.length + ")"); o.value = i; sel.append(o); });
-      sel.value = best; useTrack(best);
-    }).catch(function (e) { $("fileSay").textContent = t("playFileBad", { why: e.message }); });
-  }
+  /** A file, from the button or dropped on the page. */
+  function openFile(file) { if (S.shelf !== "any") shelf("any"); stop(true); show("ready"); forget(); S.base = S.song = S.loop = null; return F.open(file); }
   $("file").onchange = function () { if (this.files[0]) openFile(this.files[0]); this.value = ""; };
-  $("part").onchange = function () { useTrack(+this.value); };
+  $("part").onchange = function () { F.partTo(+this.value); };
+  pick("shelf", shelf); $("wayFile").onclick = function () { $("file").click(); }; $("wayTab").onclick = function () { F.listen("tab"); }; $("wayRoom").onclick = function () { F.listen("room"); };
+  $("other").onclick = function () { stop(true); F.close(); S.base = S.song = S.loop = null; forget(); paint(); };
+  $("easier").onclick = function () { step(-1); }; $("harder").onclick = function () { step(1); }; $("slowBeat").onclick = $("halfBeat").onclick = function () { F.fold(2); }; $("fastBeat").onclick = $("twiceBeat").onclick = function () { F.fold(0.5); }; $("inThree").onclick = $("countIn").onclick = function () { F.meter(+this.dataset.n); }; $("oneHere").onclick = function () { F.one(performance.now()); };
+  box.addEventListener("dragover", function (e) { e.preventDefault(); }); box.addEventListener("drop", function (e) { e.preventDefault(); var f = e.dataTransfer && e.dataTransfer.files[0]; if (f) openFile(f); });
 
   window.onSymphonyLangChange = function () { paint(); if (S.plug) $("plugSay").textContent = S.plug[1](); if (S.lastRead) showReading(S.lastRead[0], S.lastRead[1]); };
   function relay() { layout(); paintStage(); if (S.lastRead && S.lastRead[0]) showReading(S.lastRead[0], S.lastRead[1]); }
@@ -502,7 +545,8 @@
   ["pixKeys", "pixPads"].forEach(function (id) { if (!picture(id)) $(id).addEventListener("load", relay); });
   if (document.fonts && document.fonts.load) Promise.all(["700 16px 'JetBrains Mono'", "700 64px 'Space Grotesk'"].map(function (f) { return document.fonts.load(f); })).then(paintStage, function () { });
 
-  choose(P.SONGS.filter(function (s) { return s.id === kept.last; })[0] || P.SONGS[0]);
+  F = PLAY_FOLLOW.make({ S: S, t: t, $: $, kept: kept, keep: keep, html: html, svg: svg, coach: coach, noteName: noteName, wake: wake, heardAt: heardAt, choose: choose, start: start, end: end, paint: paint, notes: notes, span: function () { return V.span; } });
+  if (kept.shelf === "any") shelf("any"); else choose(lesson());
   greet();
-  window.PLAY = { S: S, view: function () { paintStage(); return V; }, stage: function () { return stage; }, onMidi: onMidi, start: start, stop: stop, choose: choose, openFile: openFile, mpk: mpk, tick: tick }; // for the page test
+  window.PLAY = { S: S, view: function () { paintStage(); return V; }, stage: function () { return stage; }, onMidi: onMidi, start: start, stop: stop, choose: choose, openFile: openFile, mpk: mpk, tick: tick, follow: F, shelf: shelf, step: step }; // for the page test
 })();
