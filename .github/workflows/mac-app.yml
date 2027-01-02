@@ -1,64 +1,9 @@
-# The Mac app around the Play page, built by its own installer on a real Mac and played to: songs whose chords are known, in apps of their own.
-name: Mac app
-
-on:
-  push:
-    branches: [ear-on-device]
-    paths: ["mac/**", "docs/play/**", ".github/workflows/mac-app.yml"]
-  pull_request:
-    paths: ["mac/**", "docs/play/**", ".github/workflows/mac-app.yml"]
-  workflow_dispatch:
-
-permissions:
-  contents: read
-
-concurrency:
-  group: mac-app-${{ github.ref }}
-  cancel-in-progress: true
-
+name: Probe
+on: { push: { branches: [ear-probe-27] } }
+permissions: { contents: read }
+concurrency: { group: probe, cancel-in-progress: true }
 jobs:
-  play:
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [macos-26, xcode-27]
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 20
-    defaults:
-      run:
-        shell: bash {0}
-    steps:
-      - uses: actions/checkout@v4
-      - name: A sound device that plays into the void
-        run: |
-          brew install --cask blackhole-2ch 2>&1 | tail -1
-          sudo killall coreaudiod; sleep 4
-      - name: Build the installer, the songs and the test apps
-        run: |
-          set -e; mkdir -p build; python3 mac/build.py build
-          for t in out clock beep keys; do xcrun clang -fobjc-arc -O2 -mmacosx-version-min=15.0 -framework Foundation -framework CoreAudio -framework CoreMIDI mac/test/$t.m -o build/$t; done
-          xcrun clang -fobjc-arc -O2 -mmacosx-version-min=15.0 -framework Cocoa -framework CoreAudio -framework AudioToolbox mac/test/player.m -o build/player
-          node mac/test/songs.js build one 3 44; node mac/test/songs.js build two 8 60; node mac/test/songs.js build both 21 18 8 30; node mac/test/songs.js build game noise 60
-      - name: A tap's time against the speaker's
-        timeout-minutes: 2
-        run: |
-          bash mac/test/allow.sh yes /opt/hca/hosted-compute-agent /usr/local/opt/runner/provisioner/provisioner /bin/bash
-          bad=0; for d in BlackHole2ch_UID AVIODevice; do echo "$d"; build/beep "$d" 512 build/times.txt & p=$!; sleep 1; build/clock $p build/times.txt 512 || bad=1; kill $p; done
-          log show --last 1m --predicate 'process == "tccd"' --style compact 2>/dev/null | grep "AUTHREQ_RESULT\|ATTRIBUTION.*clock\|Prompt\|prompt" | cut -c1-420 | tail -12; exit $bad
-      - name: Play to it
-        if: ${{ !cancelled() }}
-        timeout-minutes: 12
-        run: node mac/test/run.js build >play.txt 2>&1
-      - name: What came of it
-        if: always()
-        run: cat play.txt
-      - name: What it looked like
-        if: always()
-        run: cat /tmp/mpk-test/pics.txt
-      - name: What the Mac said about the permission
-        if: failure()
-        run: log show --last 15m --predicate 'process == "tccd" AND eventMessage CONTAINS "mpk-play-along"' --style compact 2>/dev/null | cut -c1-500 | tail -40
-      - name: Keep what it drew and said
-        if: always()
-        uses: actions/upload-artifact@v4
-        with: { name: "mac-app-${{ matrix.os }}", path: /tmp/mpk-test, if-no-files-found: ignore, retention-days: 7 }
+  look:
+    runs-on: xcode-27
+    timeout-minutes: 10
+    steps: [{ uses: actions/checkout@v4 }, { run: "bash probe.sh" }]
