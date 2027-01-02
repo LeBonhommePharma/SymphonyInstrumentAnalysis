@@ -9,6 +9,7 @@ name="MPK play-along"; id=com.thebonhomme.mpk-play-along; dest="$HOME/Applicatio
 stop() { echo "STOPPED: $1 Nothing was changed."; exit 1; }
 quit() { pkill -x "$name" 2>/dev/null; for i in 1 2 3 4 5 6 7 8 9 10; do pgrep -x "$name" >/dev/null 2>&1 || return 0; sleep 0.2; done; pkill -9 -x "$name" 2>/dev/null; sleep 0.3; }
 [ "$(uname -s)" = Darwin ] || stop "This is for a Mac."
+[ "$(tail -n 1 "$0")" = "# whole" ] || stop "This file did not arrive whole. Download it again."
 if [ "${1:-}" = --remove ]; then quit; tccutil reset AudioCapture "$id" >/dev/null 2>&1; [ -d "$dest" ] && rm -rf "$dest"; echo "DONE: $name is gone. The steps you learned are kept, for if you put it back."; exit 0; fi
 v="$(sw_vers -productVersion 2>/dev/null)"; major="${v%%.*}"; case "$major" in ''|*[!0-9]*) stop "The version of macOS could not be read.";; esac
 [ "$major" -ge 15 ] || stop "It needs macOS 15 or newer, and this Mac has $v."
@@ -37,3 +38,4 @@ fi
 tccutil reset AudioCapture "$id" >/dev/null 2>&1 # the Mac ties its yes to one exact build, so a new one has to ask once more
 open "$dest" || { echo "DONE, but it did not open by itself: it is in Applications, in your home folder."; exit 0; }
 echo "DONE: $name is open. Press Allow when your Mac asks, then play a song in any app."
+# whole

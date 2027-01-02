@@ -11,6 +11,7 @@ if [ "$tool" = strings ]; then [ -n "${NO_NAMES:-}" ] && exit 1; for c in TCCAcc
 export SRC="$here/../main.m" HUNG="$t/hung" PATH="$t/bin:$PATH" LOG="$t/log"; run() { : > "$LOG"; out="$(HOME="$h" TMPDIR="$t/tmp" bash "$sh" "$@" 2>&1)"; code=$?; last="$(printf '%s\n' "$out" | tail -1)"; }
 app="Applications/MPK play-along.app"; bin="$app/Contents/MacOS/MPK play-along"; h="$t/my home"; mkdir -p "$h"; none='[ $code = 1 ] && [[ "$last" == STOPPED* ]] && [ ! -e "$h/Applications" ]'; done='DONE: MPK play-along is open. Press Allow when your Mac asks, then play a song in any app.'
 FAKE_OS=Linux run; ok "not a Mac: stops, changes nothing" "$none"
+head -c 900000 "$sh" > "$t/half.sh"; out="$(HOME="$h" TMPDIR="$t/tmp" bash "$t/half.sh" 2>&1)"; code=$?; last="$(printf '%s\n' "$out" | tail -1)"; ok "a half download: says so, changes nothing" "$none"' && [[ "$last" == *"did not arrive whole"* ]]'
 FAKE_VER=14.7 run; ok "a Mac too old: says which it has, changes nothing" "$none"' && [[ "$last" == *14.7* ]]'
 FAKE_VER= run; ok "a version that can't be read: stops, changes nothing" "$none"
 NO_TOOLS=1 run; ok "no Apple tools: stops, changes nothing" "$none"
