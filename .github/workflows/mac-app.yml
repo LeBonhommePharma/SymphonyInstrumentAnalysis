@@ -43,9 +43,10 @@ jobs:
         timeout-minutes: 2
         run: |
           bash mac/test/allow.sh yes /opt/hca/hosted-compute-agent /usr/local/opt/runner/provisioner/provisioner /bin/bash
-          bad=0; for d in BlackHole2ch_UID "AVIODevice 2"; do echo "$d"; build/beep "$d" 512 build/times.txt & p=$!; sleep 1; build/clock $p build/times.txt 512 || bad=1; kill $p; done
+          bad=0; for d in BlackHole2ch_UID AVIODevice; do echo "$d"; build/beep "$d" 512 build/times.txt & p=$!; sleep 1; build/clock $p build/times.txt 512 || bad=1; kill $p; done
           log show --last 1m --predicate 'process == "tccd"' --style compact 2>/dev/null | grep "AUTHREQ_RESULT\|ATTRIBUTION.*clock\|Prompt\|prompt" | cut -c1-420 | tail -12; exit $bad
       - name: Play to it
+        if: ${{ !cancelled() }}
         timeout-minutes: 12
         run: node mac/test/run.js build >play.txt 2>&1
       - name: What came of it
