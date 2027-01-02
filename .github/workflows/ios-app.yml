@@ -4,9 +4,9 @@ name: iPad app
 on:
   push:
     branches: [ear-on-ipad]
-    paths: ["ios/PlayAlong.swiftpm/**", "ios/words.js", "ios/test/**", "mac/build.py", "mac/host.js", ".github/workflows/ios-app.yml"]
+    paths: ["ios/PlayAlong.swiftpm/**", "ios/words.js", "ios/install.sh", "ios/test/**", "mac/build.py", "mac/host.js", ".github/workflows/ios-app.yml"]
   pull_request:
-    paths: ["ios/PlayAlong.swiftpm/**", "ios/words.js", "ios/test/**", "mac/build.py", "mac/host.js", "docs/play/**", ".github/workflows/ios-app.yml"]
+    paths: ["ios/PlayAlong.swiftpm/**", "ios/words.js", "ios/install.sh", "ios/test/**", "mac/build.py", "mac/host.js", "docs/play/**", ".github/workflows/ios-app.yml"]
   workflow_dispatch:
 
 permissions:
@@ -33,6 +33,8 @@ jobs:
         run: |
           set -e; mkdir -p build; python3 mac/build.py build; node mac/test/songs.js build one 3 44
           ls -d /Applications/Xcode*; x=$(ls -d /Applications/Xcode_*.app | grep -iv beta | sort -V | tail -1); echo "$x"; sudo xcode-select -s "$x"; xcrun simctl list runtimes | grep iOS
+      - name: The line that puts it on an iPad, in every state it can meet
+        run: bash ios/test/install.sh build
       - name: Play to it
         timeout-minutes: 25
         run: node ios/test/run.js build >pad.txt 2>&1

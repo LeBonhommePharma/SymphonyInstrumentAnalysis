@@ -2,7 +2,7 @@
 """The Mac app and the iPad app around the Play page.
 
     python3 mac/build.py OUT      writes OUT/page.html (docs/play/ as one file, with mac/host.js in front), OUT/mpk-play-along.sh (the Mac's installer)
-                                  and OUT/PlayAlong.swiftpm (the iPad app, ready to open in Xcode, the page in it)
+                                  OUT/PlayAlong.swiftpm (the iPad app, ready to open in Xcode, the page in it) and OUT/mpk-on-ipad.sh (which puts it on an iPad)
 
 The installer is one text file. It carries the page and the source, and builds the program with Apple's own compiler on the Mac it runs on.
 """
@@ -76,6 +76,18 @@ def installer(h):
     return once(once(read(HERE / "install.sh"), "#FILES#", "\n".join(doc)), "#BANNED#", BANNED).replace("#WORDS#", WORDS)
 
 
+def on_ipad(pad):
+    doc = []
+    for i, f in enumerate(sorted(p for p in pad.rglob("*") if p.is_file() and p.name != "Test.swift")):
+        end, to = f"END_OF_FILE_{i + 1}", "$new/" + f.relative_to(pad).as_posix()
+        if f.suffix == ".png":
+            doc.append(f"base64 --decode > \"{to}\" <<'{end}'\n{base64.encodebytes(f.read_bytes()).decode().rstrip(chr(10))}\n{end}")
+        else:
+            assert end not in read(f), f
+            doc.append(f"cat > \"{to}\" <<'{end}'\n{read(f).rstrip(chr(10))}\n{end}")
+    return once(read(IOS / "install.sh"), "#FILES#", "\n".join(doc))
+
+
 if __name__ == "__main__":
     out = pathlib.Path(sys.argv[1])
     out.mkdir(parents=True, exist_ok=True)
@@ -86,4 +98,5 @@ if __name__ == "__main__":
     shutil.rmtree(pad, ignore_errors=True)
     shutil.copytree(IOS / "PlayAlong.swiftpm", pad)
     (pad / "page.html").write_text(page(pad=True), encoding="utf8")
+    (out / "mpk-on-ipad.sh").write_text(on_ipad(pad), encoding="utf8")
     print(f"page {len(h) // 1024} KB, installer {(out / 'mpk-play-along.sh').stat().st_size // 1024} KB")
