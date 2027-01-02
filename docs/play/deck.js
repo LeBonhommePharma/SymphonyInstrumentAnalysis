@@ -60,8 +60,9 @@
   /** Only Chrome and its family hand over the sound of a tab. Safari, Firefox and phones don't. */
   function canTab(nav) { nav = nav || global.navigator || {}; return !!(nav.mediaDevices && nav.mediaDevices.getDisplayMedia) && /Chrom(e|ium)\//.test(agent(nav)) && !/Android|Mobile/.test(agent(nav)); }
   function canRoom(nav) { nav = nav || global.navigator || {}; return !!(nav.mediaDevices && nav.mediaDevices.getUserMedia); }
+  /** The screen stands ready in the browser's question, because its sound is the whole computer's, whichever app plays. restrictOwnAudio keeps the notes you play here out of it. */
   function tab() {
-    var ask = { video: true, audio: Object.assign({ suppressLocalAudioPlayback: false }, RAW), systemAudio: "include", selfBrowserSurface: "exclude" };
+    var ask = { video: { displaySurface: "monitor" }, audio: Object.assign({ suppressLocalAudioPlayback: false, restrictOwnAudio: true }, RAW), systemAudio: "include", monitorTypeSurfaces: "include", selfBrowserSurface: "exclude" };
     if (global.CaptureController) { // stay on this page: without it Chrome jumps to the tab that was picked. The word for it changed once.
       var c = new global.CaptureController(); ["focus-capturing-application", "no-focus-change"].some(function (v) { try { c.setFocusBehavior(v); ask.controller = c; return true; } catch (e) { return false; } });
     }

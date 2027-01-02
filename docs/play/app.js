@@ -222,7 +222,7 @@
     stop(true); renew(); var s = S.song, src = s.follow; if (src && src.gone) return F.listen(src.kind);
     forget(); sparks = []; word = null; if (box.dataset.state === "done") { show("ready"); idle(); paintStage(); }
     if (box.scrollIntoView) box.scrollIntoView({ block: "end" }); // started from a pad, the page may be anywhere
-    var token = S.starting = {}; s.used = true; if (s.live) leash();
+    var token = S.starting = {}; S.out = false; s.used = true; if (s.live) leash();
     return audible().then(function () {
       if (S.starting !== token) return;
       S.starting = null;
@@ -505,9 +505,9 @@
     mine.forEach(function (i) { i.onmidimessage = onMidi; }); wired = mine;
     if (!mine.length) {
       Object.keys(ringing).forEach(up); // a key held while the cable went would ring for ever
-      if (had && S.run) stop();
-      plug("ask", function () { return t(had ? "playPlugGone" : "playPlugNone"); });
-    } else { var name = mine.map(function (i) { return i.name || "MIDI"; }).join(", "); plug("on", function () { return t("playPlugOn", { name: name }); }); }
+      if (had && S.run) { if (S.song.live) S.told = S.out = true; else stop(); } // a song that plays elsewhere plays on, so its road does too, and says what happened
+      plug("ask", function () { return t(had || S.out ? "playPlugGone" : "playPlugNone"); });
+    } else { if (S.out && S.run) S.run.left = true; S.out = false; var name = mine.map(function (i) { return i.name || "MIDI"; }).join(", "); plug("on", function () { return t("playPlugOn", { name: name }); }); }
   }
   function greet() {
     if (!window.isSecureContext || !navigator.requestMIDIAccess || framed()) return connect();
@@ -540,7 +540,8 @@
   var gone = 0;
   function pause() { if (!S.run && !(S.starting && S.song && S.song.live)) return; stop(); coach(t("playSayPaused")); }
   function leash() { clearTimeout(gone); if (document.hidden) gone = setTimeout(pause, 180000); }
-  document.addEventListener("visibilitychange", function () { leash(); if (document.hidden && S.run) S.run.left = true; if (document.hidden && S.run && !S.song.live) pause(); });
+  document.addEventListener("visibilitychange", function () { leash(); if (!document.hidden && sound && sound.ctx.state !== "running") sound.ctx.resume(); // a phone or an iPad may have silenced it while you were away
+    if (document.hidden && S.run) S.run.left = true; if (document.hidden && S.run && !S.song.live) pause(); });
 
   /* ───────── Buttons ───────── */
   function pick(id, fn) { $(id).addEventListener("click", function (e) { var b = e.target.closest("button"); if (b && b.dataset.v) fn(b.dataset.v); }); }
