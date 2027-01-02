@@ -21,18 +21,35 @@ jobs:
         os: [macos-26, xcode-27]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 15
+    defaults:
+      run:
+        shell: bash {0}
     steps:
       - uses: actions/checkout@v4
-      - name: What this Mac is
+      - name: A sound device that hands back what it plays
         run: |
-          sw_vers; csrutil status; whoami; xcrun clang --version | head -1; xcrun --show-sdk-version
-          system_profiler SPAudioDataType | head -40
-          for d in "/Library/Application Support/com.apple.TCC/TCC.db" "$HOME/Library/Application Support/com.apple.TCC/TCC.db"; do echo "== $d"; sudo sqlite3 "$d" 'select service,client,client_type,auth_value from access' | head -30; sudo sqlite3 "$d" '.schema access'; done
-          launchctl managername; ls /Library/Audio/Plug-Ins/HAL 2>/dev/null
-          grep -n "bundleIDs\|processRestore\|API_AVAILABLE" "$(xcrun --show-sdk-path)/System/Library/Frameworks/CoreAudio.framework/Headers/CATapDescription.h"
-          ls "$(xcrun --show-sdk-path)/System/Library/Frameworks/CoreAudio.framework/Headers"
-      - name: A sound device to play through
+          brew install --cask blackhole-2ch 2>&1 | tail -3
+          sudo killall coreaudiod; sleep 4
+      - name: Let the tests hear other apps
         run: |
-          brew install --cask blackhole-2ch 2>&1 | tail -5 || true
-          sudo killall coreaudiod || true; sleep 4
-          system_profiler SPAudioDataType | head -60
+          db="/Library/Application Support/com.apple.TCC/TCC.db"
+          sudo sqlite3 "$db" '.schema access'; sudo sqlite3 "$db" "select * from access where service='kTCCServiceMicrophone'"
+          cols=$(sudo sqlite3 "$db" "select group_concat(name) from pragma_table_info('access') where name not in ('service')")
+          sudo sqlite3 "$db" "insert or replace into access (service,$cols) select 'kTCCServiceAudioCapture',$cols from access where service='kTCCServiceMicrophone'"
+          sudo sqlite3 "$db" "insert or replace into access (service,client,client_type,auth_value,auth_reason,auth_version) values ('kTCCServiceAudioCapture','/bin/bash',1,2,4,1),('kTCCServiceMicrophone','/bin/bash',1,2,4,1)"
+          sudo killall tccd; sleep 1; sudo sqlite3 "$db" "select service,client,client_type,auth_value from access where service like '%Capture%' or service like '%Micro%'"
+      - name: When the tap hears what the ear hears
+        run: |
+          mkdir -p build; python3 - <<'PY'
+          import wave, struct, math
+          w = wave.open('build/clicks.wav', 'wb'); w.setnchannels(1); w.setsampwidth(2); w.setframerate(48000); n = []
+          for i in range(48000 * 12): k = i % 24000; n.append(int(26000 * math.sin(k / 6) * math.exp(-k / 200)) if k < 2000 else 0)
+          w.writeframes(struct.pack('<%dh' % len(n), *n))
+          PY
+          for t in clock out; do xcrun clang -fobjc-arc -O2 -mmacosx-version-min=14.4 -framework Foundation -framework CoreAudio mac/test/$t.m -o build/$t || exit 1; done
+          for dev in BlackHole2ch_UID; do build/out $dev; afplay build/clicks.wav & p=$!; sleep 1; build/clock $p $dev; kill $p; done
+      - name: What a page can do in the web view
+        if: always()
+        run: |
+          mkdir -p build; xcrun clang -fobjc-arc -O2 -Wno-deprecated-declarations -mmacosx-version-min=14.4 -framework Cocoa -framework WebKit mac/test/web.m -o build/web || exit 1
+          for h in https https file file scheme scheme; do build/web $h; done
