@@ -104,7 +104,7 @@ static Who *whoIs(pid_t pid) {
 @end
 @implementation App {
   NSWindow *win; BOOL ready, want, going, asked, answered; NSString *may, *said; id<NSObject> awake;
-  dispatch_queue_t work; dispatch_source_t beat; NSMutableDictionary<NSNumber *, Who *> *known; NSMutableDictionary<NSString *, Ear *> *ears; Ear *song; NSString *held, *calls; // only on `work`. calls: an app that plays but has the microphone open
+  dispatch_queue_t work; dispatch_source_t beat; NSMutableDictionary<NSNumber *, Who *> *known; NSMutableDictionary<NSString *, Ear *> *ears; Ear *song; NSString *held, *calls, *began; // only on `work`. held: picked by hand or by the page. calls: an app that plays but has the microphone open. began: one that just said it starts a song
   NSMutableDictionary<NSString *, NSDictionary *> *notes;      // what Spotify and Music said they play, by app. Only on `work`
   NSMutableDictionary<NSString *, NSArray *> *over;            // the app you picked -> the apps it was picked over
   MIDIClientRef client; MIDIPortRef port; NSMutableArray<NSNumber *> *sources;
@@ -128,14 +128,14 @@ static void request(void (^done)(BOOL)) { // the Mac asks you, once void *l = dl
 #pragma mark Who plays
 - (void)listen { if (!work) { work = dispatch_queue_create("who plays", DISPATCH_QUEUE_SERIAL); beat = dispatch_source_create(DISPATCH_SOURCE_TYPE_TIMER, 0, 0, work); dispatch_source_set_timer(beat, DISPATCH_TIME_NOW, LOOK * NSEC_PER_SEC, 20 * NSEC_PER_MSEC); dispatch_source_set_event_handler(beat, ^{ [self look]; }); known = [NSMutableDictionary new]; ears = [NSMutableDictionary new]; notes = [NSMutableDictionary new]; over = [([NSUserDefaults.standardUserDefaults dictionaryForKey:@"over"] ?: @{}) mutableCopy]; dispatch_resume(beat); } }
 - (void)want:(BOOL)y { dispatch_async(work, ^{ if (y) { self->want = YES; self->may = self->said = nil; [self look]; } else { self->want = NO; self->going = NO; [self drop]; } }); [self keepAwake:y]; }
-- (void)drop { for (Ear *e in ears.allValues) { e.give = nil; [e close]; } [ears removeAllObjects]; song = nil; held = nil; }
+- (void)drop { for (Ear *e in ears.allValues) { e.give = nil; [e close]; } [ears removeAllObjects]; song = nil; held = began = nil; }
 - (void)keepAwake:(BOOL)y { if (y && !awake) awake = [NSProcessInfo.processInfo beginActivityWithOptions:NSActivityUserInitiated | NSActivityIdleDisplaySleepDisabled reason:@"A song is being played along to"]; else if (!y && awake) { [NSProcessInfo.processInfo endActivity:awake]; awake = nil; } } // hands on the MPK look like nobody to a Mac
 
 - (void)look {
   if (!want) return; [self gate]; if (!going) return; double t = now(); NSMutableDictionary<NSString *, NSMutableSet *> *play = [NSMutableDictionary new]; NSMutableDictionary<NSString *, Who *> *apps = [NSMutableDictionary new]; NSMutableSet *out = [NSMutableSet new], *live = [NSMutableSet new]; NSString *call = nil; // out: on a call
   for (NSNumber *p in list(kAudioObjectSystemObject, kAudioHardwarePropertyProcessObjectList, kAudioObjectPropertyScopeGlobal)) {
     AudioObjectID o = p.unsignedIntValue; [live addObject:p]; BOOL plays = number(o, kAudioProcessPropertyIsRunningOutput, kAudioObjectPropertyScopeGlobal), hears = number(o, kAudioProcessPropertyIsRunningInput, kAudioObjectPropertyScopeGlobal); if (!plays && !hears && !known[p]) continue;
-    Who *w = known[p] ?: (known[p] = whoIs((pid_t)number(o, kAudioProcessPropertyPID, kAudioObjectPropertyScopeGlobal))); if (w.own || w.game) continue; if (hears) { [out addObject:w.key]; if (plays) call = w.name; }
+    Who *w = known[p].app ? known[p] : (known[p] = whoIs((pid_t)number(o, kAudioProcessPropertyPID, kAudioObjectPropertyScopeGlobal))); if (w.own || w.game) continue; if (hears) { [out addObject:w.key]; if (plays) call = w.name; }
     if (plays || [ears[w.key].from containsObject:p]) { apps[w.key] = w; if (!play[w.key]) play[w.key] = [NSMutableSet new]; [play[w.key] addObject:p]; }
   }
   for (NSNumber *p in known.allKeys) if (![live containsObject:p]) [known removeObjectForKey:p];
@@ -152,12 +152,13 @@ static void request(void (^done)(BOOL)) { // the Mac asks you, once void *l = dl
   e.on = was && was == song; if (![e open]) { if (was == song) song = nil; return; } ears[k] = e; if (was && was == song) song = e;
 }
 static BOOL sounds(Ear *e, double t) { return e && t - e.loud < HUSH; }
-- (BOOL)did:(NSString *)a beat:(NSString *)b { return [over[a] containsObject:b]; }
+- (NSArray<Ear *> *)sounding { double t = now(); NSMutableArray<Ear *> *all = [NSMutableArray new]; for (Ear *e in ears.allValues) if (sounds(e, t)) [all addObject:e]; return [all sortedArrayUsingComparator:^(Ear *a, Ear *b) { return a.since > b.since ? NSOrderedAscending : a.since < b.since ? NSOrderedDescending : [a.key compare:b.key]; }]; } // the newest first
+- (BOOL)did:(NSString *)a beat:(NSString *)b { return b && [over[a] containsObject:b]; }
 - (void)choose {
-  double t = now(); NSMutableArray<Ear *> *all = [NSMutableArray new]; for (Ear *e in ears.allValues) if (sounds(e, t)) [all addObject:e]; [all sortUsingComparator:^(Ear *a, Ear *b) { return a.since > b.since ? NSOrderedAscending : a.since < b.since ? NSOrderedDescending : [a.key compare:b.key]; }]; // the newest first
-  Ear *to = sounds(song, t) ? song : nil; if (held && ![ears[held] isEqual:song]) held = nil;
-  if (!to) { held = nil; for (Ear *e in all) if (!to || (self->notes[e.key] && !self->notes[to.key]) || [self did:e.key beat:to.key]) to = e; } // one that says which song it plays comes before one that doesn't
+  NSArray<Ear *> *all = self.sounding; Ear *to = [all containsObject:song] ? song : nil; if (!to || ![held isEqual:song.key]) held = nil;
+  if (!to) { for (Ear *e in all) if (!to || (notes[e.key] && !notes[to.key]) || [self did:e.key beat:to.key]) to = e; } // one that says which song it plays comes before one that doesn't
   else if (!held) for (Ear *e in all) if ([self did:e.key beat:to.key]) to = e;
+  if (began && [all containsObject:ears[began]]) { if (![self did:to.key beat:began]) { to = ears[began]; held = nil; } began = nil; } // you pressed play there, just now
   [self follow:to ?: song among:all];
 }
 - (void)follow:(Ear *)to among:(NSArray<Ear *> *)all {
@@ -167,15 +168,15 @@ static BOOL sounds(Ear *e, double t) { return e && t - e.loud < HUSH; }
 }
 /** hand: you pressed that app's name, and that is remembered. Otherwise the page found no beat in this one and tries the next. */
 - (void)pick:(NSString *)k hand:(BOOL)hand {
-  dispatch_async(work, ^{ double t = now(); Ear *e = self->ears[k]; if (!e || e == self->song) return; self->held = k;
-    if (hand) { for (Ear *o in self->ears.allValues) if (o != e && sounds(o, t)) { self->over[k] = [[NSSet setWithArray:[self->over[k] ?: @[] arrayByAddingObject:o.key]] allObjects]; NSMutableArray *back = [self->over[o.key] mutableCopy]; [back removeObject:k]; self->over[o.key] = back; } [NSUserDefaults.standardUserDefaults setObject:self->over forKey:@"over"]; }
-    NSMutableArray *all = [NSMutableArray new]; for (Ear *o in self->ears.allValues) if (sounds(o, t)) [all addObject:o]; [self follow:e among:all]; });
+  dispatch_async(work, ^{ NSArray<Ear *> *all = self.sounding; Ear *e = self->ears[k]; if (!e || e == self->song) return; self->held = k;
+    if (hand) { for (Ear *o in all) if (o != e) { self->over[k] = [[NSSet setWithArray:[self->over[k] ?: @[] arrayByAddingObject:o.key]] allObjects]; NSMutableArray *back = [self->over[o.key] mutableCopy]; [back removeObject:k]; self->over[o.key] = back; } [NSUserDefaults.standardUserDefaults setObject:self->over forKey:@"over"]; }
+    [self follow:e among:all]; });
 }
 /** Spotify and Music tell every app on the Mac what they play, when it starts and when it changes. */
 - (void)told:(NSNotification *)n {
   NSString *k = [n.name hasPrefix:@"com.spotify"] ? @"com.spotify.client" : @"com.apple.Music"; NSDictionary *i = n.userInfo; BOOL plays = [i[@"Player State"] isEqual:@"Playing"]; NSString *(^s)(id) = ^(id v) { return v ? [v description] : @""; };
   NSDictionary *x = plays ? @{ @"id" : s(i[@"Track ID"] ?: i[@"PersistentID"] ?: i[@"Name"]), @"title" : s(i[@"Name"]), @"by" : s(i[@"Artist"]) } : nil;
-  dispatch_async(work, ^{ BOOL began = x && !self->notes[k]; self->notes[k] = x; if (!self->going) return; Ear *e = self->ears[k]; if (began && e && e != self->song && !self->held && ![self did:self->song.key beat:k]) { self->held = nil; [self follow:e among:self->ears.allValues]; } else [self choose]; });
+  dispatch_async(work, ^{ if (!x) self->began = nil; else if (!self->notes[k]) self->began = k; self->notes[k] = x; if (self->going) [self choose]; });
 }
 
 #pragma mark The MPK

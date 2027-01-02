@@ -15,7 +15,7 @@ SCRIPTS = ["../i18n.js", "words.js", "midi.js", "score.js", "sound.js", "stage.j
 CSP = "default-src 'none'; script-src 'unsafe-inline' blob:; worker-src blob:; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; media-src blob:; connect-src 'none'; form-action 'none'; base-uri 'none'"
 # What the finished program must not be able to do, by the names of the Mac's own calls: press keys, move the mouse, look at screens or into other
 # programs, use a network, or write sound or anything else to a file.
-BANNED = (r"_(CGEvent|CGPost|CGWarp|CGWindow|CGDisplay|CGPreflight|CGRequest|AXIs|AXUI|AXObserver|IOHID|IOConnect|SCStream|task_for_pid|mach_vm|vm_read|proc_pidinfo|ptrace|socket|connect|getaddrinfo|CFSocket|CFNetwork|nw_|OSAKit|AudioFile|ExtAudioFile|AudioQueue|fopen|fwrite|open|creat|write|system|popen|posix_spawn|fork|exec)[A-Za-z_$0-9]*$"
+BANNED = (r"(^|[^A-Za-z_$0-9])_(CGEvent|CGPost|CGWarp|CGWindow|CGDisplay|CGPreflight|CGRequest|AXIs|AXUI|AXObserver|IOHID|IOConnect|SCStream|task_for_pid|mach_vm|vm_read|proc_pidinfo|ptrace|socket|connect|getaddrinfo|CFSocket|CFNetwork|nw_|OSAKit|AudioFile|ExtAudioFile|AudioQueue|fopen|fwrite|open|creat|write|system|popen|posix_spawn|fork|exec)[A-Za-z_$0-9]*$"
           r"|_OBJC_CLASS_._(NSURLSession|NSURLConnection|NSAppleScript|OSAScript|SCStream|NSTask|NWConnection|NSFileHandle|NSOutputStream|AVAudioFile|AVAudioRecorder|AVCapture|AVAssetWriter|CGEvent)")
 
 
