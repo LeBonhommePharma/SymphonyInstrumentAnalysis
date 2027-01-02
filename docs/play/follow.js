@@ -150,7 +150,7 @@
 
     /* ───────── Opening one ───────── */
     /** job: what was being opened. If the person has moved on since, there is nothing to say. */
-    function fail(e, job) { if (job && F.busy !== job) return; F.busy = null; var n = e && e.name; A.coach(""); $("fileSay").textContent = n === "NotAllowedError" ? t("playNoShare") : n === "NoSound" ? t("playNoTabSound") : n === "NotFoundError" ? t("playNoMic") : t("playFileBad", { why: e && e.why ? t(e.why) : n === "EncodingError" ? t("playNoDecode") : (e && e.message) || "?" }); A.paint(); }
+    function fail(e, job) { if (job && F.busy !== job) return; F.busy = null; var n = e && e.name; A.coach(""); $("fileSay").textContent = e && e.say ? t(e.say) : n === "NotAllowedError" ? t("playNoShare") : n === "NoSound" ? t("playNoTabSound") : n === "NotFoundError" ? t("playNoMic") : t("playFileBad", { why: e && e.why ? t(e.why) : n === "EncodingError" ? t("playNoDecode") : (e && e.message) || "?" }); A.paint(); }
     function ready(src) { F.busy = null; $("fileSay").textContent = ""; A.coach(""); A.choose(F.song(src)); return src; }
     function trim(bars) { var n = bars.length; while (n > 1 && bars[n - 1].every(function (x) { return x.c > 23; })) n--; return bars.slice(0, n); }
     /** whole: the length is written down, so quiet bars at the end are bars too. */

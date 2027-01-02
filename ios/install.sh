@@ -32,7 +32,7 @@ mkdir -p "$home" || stop "$home could not be written."
 [ ! -d "$dest" ] || mv "$dest" "$work/before" || stop "The project already there could not be moved."
 if ! cp -R "$new" "$dest"; then rm -rf "$dest"; [ ! -d "$work/before" ] || mv "$work/before" "$dest"; stop "The project could not be put in $home."; fi
 byhand() { echo "$1"; open "$dest" || echo "It did not open by itself: it is $dest"; echo "$2"; exit 0; }
-hand="NEXT, in Xcode: 1. Settings, Accounts: add your Apple account if it isn't there. 2. Click PlayAlong, then Signing & Capabilities, and pick your name under Team. 3. Pick your iPad at the top and press the play button."
+hand="NEXT, in Xcode: 1. Settings, Apple Accounts: add your Apple account if it isn't there. 2. Click PlayAlong, then Signing & Capabilities (Set Up Signing if it shows), and pick your name under Team. 3. Pick your iPad at the top and press the play button."
 [ -n "$team" ] || byhand "ok   the app is ready. Xcode has no name to put on it yet." "$hand"
 
 # Which iPad: paired with this Mac, and plugged in.
@@ -40,7 +40,8 @@ pad=""; called=""; closed=""; xcrun devicectl list devices --json-output "$work/
 get() { plutil -extract "result.devices.$1.$2" raw -o - "$work/d.json" 2>/dev/null; }
 n="$(plutil -extract result.devices raw -o - "$work/d.json" 2>/dev/null)"; case "$n" in ''|*[!0-9]*) n=0;; esac
 for ((i = 0; i < n; i++)); do
-  [ "$(get $i hardwareProperties.deviceType)" = iPad ] && [ "$(get $i hardwareProperties.reality)" != virtual ] && [ "$(get $i connectionProperties.pairingState)" = paired ] || continue
+  [ "$(get $i hardwareProperties.deviceType)" = iPad ] && [ "$(get $i connectionProperties.pairingState)" = paired ] || continue
+  case "$(get $i hardwareProperties.reality)" in virtual|simulated) continue;; esac # one that lives in this Mac's Xcode
   [ "$(get $i deviceProperties.developerModeStatus)" = enabled ] || { closed="$(get $i deviceProperties.name)"; continue; }
   how="$(get $i connectionProperties.transportType)"; [ -z "$pad" ] || [ "$how" = wired ] || continue; pad="$(get $i hardwareProperties.udid)"; called="$(get $i deviceProperties.name)"
 done

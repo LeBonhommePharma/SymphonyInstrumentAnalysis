@@ -23,7 +23,7 @@
     /** The page is up: from here on the app may speak to it. */
     open: function () { return clock(8).then(function () { setInterval(function () { clock(5); }, 20000); return ask("ready"); }); }, // after a Mac has slept, the zeros lie elsewhere
     /** Hear the app that plays. Comes back when the Mac allows it. */
-    listen: function () { if (pad && !pad.hears) return Promise.reject(new Error(I18N.t("playPadOld"))); return new Promise(function (ok, no) { wait = [ok, no]; ask("listen"); }); },
+    listen: function () { if (pad && !pad.hears) return Promise.reject({ say: "playPadOld" }); return new Promise(function (ok, no) { wait = [ok, no]; ask("listen"); }); },
     rest: function () { ask("rest"); },
     /** You want that app instead. */
     pick: function (key) { ask("pick", key); },

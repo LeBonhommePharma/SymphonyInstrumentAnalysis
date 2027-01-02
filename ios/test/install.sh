@@ -20,7 +20,7 @@ import json, sys
 all = []
 for d in sys.argv[2:]:
     kind, name, pair, mode, how = d.split("/")[:5]
-    x = {"hardwareProperties": {"deviceType": kind, "udid": "UDID-" + name.replace(" ", ""), "reality": "virtual" if "pretend" in d else "physical"}, "connectionProperties": {"pairingState": pair}, "deviceProperties": {"name": name, "developerModeStatus": mode}}
+    x = {"hardwareProperties": {"deviceType": kind, "udid": "UDID-" + name.replace(" ", ""), "reality": "virtual" if "pretend" in d else "simulated" if "simulated" in d else "physical"}, "connectionProperties": {"pairingState": pair}, "deviceProperties": {"name": name, "developerModeStatus": mode}}
     if how: x["connectionProperties"]["transportType"] = how
     all.append(x)
 json.dump({"result": {"devices": all}}, open(sys.argv[1], "w"))
@@ -50,6 +50,8 @@ DEVICES="$(dev a "iPad/My iPad/unpaired/enabled/wired")" run; ok "an iPad that d
 DEVICES="$(dev a "iPad/My iPad/paired/disabled/wired")" run; ok "an iPad without Developer Mode: says where the switch is" '[ $code = 1 ] && [[ "$last" == *"My iPad doesn"*"Developer Mode"* ]]'
 DEVICES="$(dev a "iPad/Far iPad/paired/enabled/localNetwork" "iPad/Near iPad/paired/enabled/wired" "iPad/Old iPad/paired/enabled/")" run; ok "three iPads: the one on the cable" 'grep -q "put .*UDID-NeariPad" "$LOG"'
 DEVICES="$(dev a "iPad/Pretend iPad/paired/enabled/wired/pretend")" run; ok "Xcode's pretend iPad is no iPad" '[ $code = 1 ] && ! grep -q built "$LOG"'
+DEVICES="$(dev a "iPad/iPad Pro/paired//sameMachine/simulated")" run; ok "nor as Xcode 27 lists it" '[ $code = 1 ] && [[ "$last" == "STOPPED: No iPad"* ]]'
+DEVICES="$(dev a "iPad/iPad Pro/paired//sameMachine/simulated" "iPad/My iPad/paired/enabled/wired")" run; ok "and yours is found beside it" 'grep -q "put .*UDID-MyiPad" "$LOG"'
 rm -rf "$h/Developer"; TEAMS=QWERT67890 DEVICES="$one" run; ok "an Xcode that already builds with one name: no Xcode window at all" '[[ "$last" == DONE* ]] && grep -q "DEVELOPMENT_TEAM=QWERT67890" "$LOG" && ! grep -q opened "$LOG"'
 rm -rf "$h/Developer"; TEAMS=QWERT67890 KEY=IDEProvisioningTeams DEVICES="$one" run; ok "the same, as an older Xcode writes it" '[[ "$last" == DONE* ]]'
 rm -rf "$h/Developer"; TEAMS="QWERT67890 ASDFG12345" DEVICES="$one" run; ok "two names: it doesn't choose for you" '[[ "$last" == NEXT* ]] && ! grep -q built "$LOG"'
