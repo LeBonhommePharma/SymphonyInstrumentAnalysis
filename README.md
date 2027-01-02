@@ -25,6 +25,7 @@ The tutorial is a static HTTPS page. Open it **on the device that is making soun
 - Live listen: https://thebonhomme.com/SymphonyInstrumentAnalysis/tutorial/
 - Crayon piano (US or Canadian French): https://thebonhomme.com/SymphonyInstrumentAnalysis/piano/
 - Play-along for the AKAI MPK mini: https://thebonhomme.com/SymphonyInstrumentAnalysis/play/ (keys and pads over Web MIDI in Chrome, Edge or Firefox; Safari has no Web MIDI, so there it plays from the computer keyboard and the mouse)
+- Play-along for the Mac (macOS 15 or newer): `python3 mac/build.py build && bash build/mpk-play-along.sh` puts an app in your own Applications folder that plays along with whatever is playing, in any app, as you hear it in your headphones. The Mac asks once whether it may hear the other apps; the sound stays in memory and is never saved or sent
 - ELI5: https://thebonhomme.com/SymphonyInstrumentAnalysis/how-to.html
 
 One-click: [Pages settings](https://github.com/LeBonhommePharma/SymphonyInstrumentAnalysis/settings/pages). The deploy workflow is `.github/workflows/pages.yml`. `GITHUB_TOKEN` cannot create the Pages site from this agent; that toggle is the missing step.

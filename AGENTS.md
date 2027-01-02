@@ -43,6 +43,15 @@ See [`README.md`](README.md), [`ios/README.md`](ios/README.md), and [`web/README
   `keys.webp` and `pads.webp` are path-traced: five rows (up, white lit, black lit, both again
   pressed) and three pads (up, lit, pressed); the lit ones are neutral and take their crayon at
   runtime. Notes use the pinned pitch crayons (`check_palette.py` reads its list). Self-test, no install: `node scripts/play_selftest.js`.
+- **Play-along for the Mac** (`mac/`): the same page in an app of its own, which hears whatever app is
+  playing as it is in the headphones. `main.m` (Objective-C, one file: a Core Audio tap on the one app
+  that plays a song, the MPK over Core MIDI, the page in a WKWebView), `host.js` (what the page gets from
+  it, as `window.HOST`; a browser has none), `install.sh` (the template of the installer) and `build.py`
+  (`python3 mac/build.py OUT` writes `OUT/mpk-play-along.sh`, one file with everything in it). It keeps
+  and sends no sound, and the installer refuses a build that could: see `BANNED` and `WORDS` in
+  `build.py`. Tests: `bash mac/test/install.sh OUT` (the installer in every state, on Linux) and
+  `.github/workflows/mac-app.yml` (on macOS 26 and 27: installs it, answers the Mac's question, plays
+  songs to it from other apps and from browsers, and measures a tap's time against the speaker's).
 
 There is no database, backend service, build step, or test/lint framework configured.
 
