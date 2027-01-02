@@ -35,7 +35,7 @@ static NSArray<NSNumber *> *list(AudioObjectID o, AudioObjectPropertySelector s,
   AudioObjectPropertyAddress a = at(s, c); UInt32 n = 0; if (AudioObjectGetPropertyDataSize(o, &a, 0, NULL, &n) || !n) return @[]; AudioObjectID *v = calloc(1, n); NSMutableArray *r = [NSMutableArray new];
   if (!AudioObjectGetPropertyData(o, &a, 0, NULL, &n, v)) for (UInt32 i = 0; i < n / sizeof *v; i++) [r addObject:@(v[i])]; free(v); return r;
 }
-/** ms from a tap's time to the ear: what the output device still holds back. For Bluetooth that is most of the delay you know. */
+/** ms from a sound's place in the Mac's own mix to the ear: what the output device still holds back. For Bluetooth that is most of the delay you know. */
 static double delayOf(AudioObjectID process) {
   AudioObjectID d = list(process, kAudioProcessPropertyDevices, kAudioObjectPropertyScopeOutput).firstObject.unsignedIntValue ?: number(kAudioObjectSystemObject, kAudioHardwarePropertyDefaultOutputDevice, kAudioObjectPropertyScopeGlobal);
   AudioObjectPropertyAddress a = at(kAudioDevicePropertyNominalSampleRate, kAudioObjectPropertyScopeGlobal); Float64 rate = 0; UInt32 n = sizeof rate; AudioObjectGetPropertyData(d, &a, 0, NULL, &n, &rate); if (rate < 1) return 0;
@@ -50,6 +50,7 @@ static double delayOf(AudioObjectID process) {
 @property(nonatomic, copy) NSSet<NSNumber *> *from;            // its sound processes: a browser has its sound made by a helper
 @property(atomic) BOOL on;                                     // its sound goes to the page
 @property(atomic) double loud, since, opened;                  // when it was last heard, since when, and when this ear was opened
+@property(nonatomic) double early;                             // ms: the hub stamps a sound this much later than it stood in the mix. Measured by mac/test/clock.m on macOS 26 and 27
 @property(nonatomic, copy) void (^give)(NSData *, double);     // BLOCK samples, and the time of their end
 @end
 @implementation Ear { AudioObjectID tap, hub; AudioDeviceIOProcID io; double rate, place, due; float last, box[BLOCK]; int n; }
@@ -60,7 +61,7 @@ static double delayOf(AudioObjectID process) {
   NSDictionary *o = @{ @kAudioAggregateDeviceNameKey : @"MPK play-along", @kAudioAggregateDeviceUIDKey : NSUUID.UUID.UUIDString, @kAudioAggregateDeviceIsPrivateKey : @YES, @kAudioAggregateDeviceIsStackedKey : @NO, @kAudioAggregateDeviceTapAutoStartKey : @NO, @kAudioAggregateDeviceTapListKey : @[ @{ @kAudioSubTapUIDKey : d.UUID.UUIDString, @kAudioSubTapDriftCompensationKey : @YES } ] };
   if (AudioHardwareCreateAggregateDevice((__bridge CFDictionaryRef)o, &hub)) { hub = 0; [self close]; return NO; }
   __weak Ear *me = self; if (AudioDeviceCreateIOProcIDWithBlock(&io, hub, dispatch_queue_create("ear", dispatch_queue_attr_make_with_qos_class(DISPATCH_QUEUE_SERIAL, QOS_CLASS_USER_INTERACTIVE, 0)), ^(const AudioTimeStamp *t, const AudioBufferList *in, const AudioTimeStamp *when, AudioBufferList *out, const AudioTimeStamp *then) { [me take:in at:when->mHostTime ? ms(when->mHostTime) : now()]; })) { io = NULL; [self close]; return NO; }
-  n = 0; due = 0; self.opened = now(); if (AudioDeviceStart(hub, io)) { [self close]; return NO; } return YES;
+  self.early = 1000.0 * number(hub, kAudioDevicePropertySafetyOffset, kAudioObjectPropertyScopeInput) / rate + 1; n = 0; due = 0; self.opened = now(); if (AudioDeviceStart(hub, io)) { [self close]; return NO; } return YES;
 }
 - (double)rateNow { AudioStreamBasicDescription f = { 0 }; UInt32 z = sizeof f; AudioObjectPropertyAddress a = at(kAudioTapPropertyFormat, kAudioObjectPropertyScopeGlobal); return AudioObjectGetPropertyData(tap, &a, 0, NULL, &z, &f) ? 0 : f.mSampleRate; }
 - (BOOL)stale { return fabs(self.rateNow - rate) > 1; }
@@ -102,7 +103,7 @@ static Who *whoIs(pid_t pid) {
 - (void)page:(NSRect)r; - (void)midi;
 @end
 @implementation App {
-  NSWindow *win; BOOL ready, want, going, asked; NSString *may, *said; id<NSObject> awake;
+  NSWindow *win; BOOL ready, want, going, asked, answered; NSString *may, *said; id<NSObject> awake;
   dispatch_queue_t work; dispatch_source_t beat; NSMutableDictionary<NSNumber *, Who *> *known; NSMutableDictionary<NSString *, Ear *> *ears; Ear *song; NSString *held; double rebuilt; // only on `work`
   NSMutableDictionary<NSString *, NSDictionary *> *notes;      // what Spotify and Music said they play, by app. Only on `work`
   NSMutableDictionary<NSString *, NSArray *> *over;            // the app you picked -> the apps it was picked over
@@ -116,11 +117,12 @@ static Who *whoIs(pid_t pid) {
 
 #pragma mark May it hear?
 static int allowed(void) { static Allowed f; static dispatch_once_t once; dispatch_once(&once, ^{ void *l = dlopen("/System/Library/PrivateFrameworks/TCC.framework/TCC", RTLD_LAZY); f = l ? (Allowed)dlsym(l, "TCCAccessPreflight") : NULL; }); return f ? f(CFSTR("kTCCServiceAudioCapture"), NULL) : 0; } // 0 yes, 1 no, 2 not asked yet. A Mac that can't say is simply tried
-static void request(void (^done)(BOOL)) { void *l = dlopen("/System/Library/PrivateFrameworks/TCC.framework/TCC", RTLD_LAZY); Request f = l ? (Request)dlsym(l, "TCCAccessRequest") : NULL; if (f) f(CFSTR("kTCCServiceAudioCapture"), NULL, ^(Boolean y) { done(y); }); else done(YES); }
+static void request(void (^done)(BOOL)) { // the Mac asks you, once void *l = dlopen("/System/Library/PrivateFrameworks/TCC.framework/TCC", RTLD_LAZY); Request f = l ? (Request)dlsym(l, "TCCAccessRequest") : NULL; if (f) f(CFSTR("kTCCServiceAudioCapture"), NULL, ^(Boolean y) { done(y); }); else done(YES);
+}
 - (void)may:(NSString *)m { if ([m isEqualToString:may]) return; may = m; [self say:@"may" with:@[ m ]]; }
 - (void)gate { // on `work`, at every look while the page wants a song
   int a = allowed(); if (!a) { [self may:@"yes"]; going = YES; return; } if (going) { going = NO; [self drop]; }
-  if (a == 2 && !asked) { asked = YES; [self may:@"asking"]; request(^(BOOL y) { dispatch_async(self->work, ^{ [self may:y ? @"yes" : @"no"]; if (y) { self->going = YES; [self look]; } }); }); } else if (a == 1) [self may:@"no"];
+  if (a == 1 || answered) { [self may:@"no"]; return; } [self may:@"asking"]; if (asked) return; asked = YES; request(^(BOOL y) { dispatch_async(self->work, ^{ self->answered = !y; [self look]; }); });
 }
 
 #pragma mark Who plays
@@ -157,7 +159,7 @@ static BOOL sounds(Ear *e, double t) { return e && t - e.loud < HUSH; }
 }
 - (void)follow:(Ear *)to among:(NSArray<Ear *> *)all {
   if (to != song) { song.on = NO; to.on = YES; song = to; } NSMutableArray *others = [NSMutableArray new]; for (Ear *e in [all sortedArrayUsingDescriptors:@[ [NSSortDescriptor sortDescriptorWithKey:@"name" ascending:YES], [NSSortDescriptor sortDescriptorWithKey:@"key" ascending:YES] ]]) if (e != to) [others addObject:@{ @"key" : e.key, @"name" : e.name }];
-  NSDictionary *n = to ? notes[to.key] : nil, *s = @{ @"key" : to.key ?: @"", @"name" : to.name ?: @"", @"id" : n[@"id"] ?: @"", @"title" : n[@"title"] ?: @"", @"by" : n[@"by"] ?: @"", @"late" : @(to ? round(10 * delayOf(to.from.anyObject.unsignedIntValue)) / 10 : 0), @"others" : others };
+  NSDictionary *n = to ? notes[to.key] : nil, *s = @{ @"key" : to.key ?: @"", @"name" : to.name ?: @"", @"id" : n[@"id"] ?: @"", @"title" : n[@"title"] ?: @"", @"by" : n[@"by"] ?: @"", @"late" : @(to ? round(10 * (delayOf(to.from.anyObject.unsignedIntValue) - to.early)) / 10 : 0), @"others" : others };
   NSString *j = [[NSString alloc] initWithData:[NSJSONSerialization dataWithJSONObject:s options:NSJSONWritingSortedKeys error:nil] encoding:NSUTF8StringEncoding]; if ([j isEqualToString:said]) return; said = j; [self say:@"song" with:@[ s ]];
 }
 /** hand: you pressed that app's name, and that is remembered. Otherwise the page found no beat in this one and tries the next. */
@@ -191,7 +193,7 @@ static BOOL sounds(Ear *e, double t) { return e && t - e.loud < HUSH; }
 - (void)userContentController:(WKUserContentController *)u didReceiveScriptMessage:(WKScriptMessage *)m replyHandler:(void (^)(id, NSString *))r {
   NSArray *a = [m.body isKindOfClass:NSArray.class] ? m.body : @[]; NSString *w = [a.firstObject isKindOfClass:NSString.class] ? a[0] : @"", *k = a.count > 1 && [a[1] isKindOfClass:NSString.class] ? a[1] : @"";
   if ([w isEqualToString:@"clock"]) { r(@(now()), nil); return; }
-  if ([w isEqualToString:@"ready"]) { ready = YES; [self listen]; if (port) [self plug]; } else if (!ready) { r(nil, nil); return; }
+  if ([w isEqualToString:@"ready"]) { ready = YES; if (port) [self plug]; } else if (!ready || self.pretend) { r(nil, nil); return; }
   else if ([w isEqualToString:@"listen"]) [self want:YES]; else if ([w isEqualToString:@"rest"]) [self want:NO];
   else if ([w isEqualToString:@"pick"]) [self pick:k hand:YES]; else if ([w isEqualToString:@"try"]) [self pick:k hand:NO];
   else if ([w isEqualToString:@"allow"]) [NSWorkspace.sharedWorkspace openURL:[NSURL URLWithString:@"x-apple.systempreferences:com.apple.preference.security?Privacy_AudioCapture"]];
@@ -208,7 +210,7 @@ static BOOL sounds(Ear *e, double t) { return e && t - e.loud < HUSH; }
 }
 - (WKWebView *)webView:(WKWebView *)w createWebViewWithConfiguration:(WKWebViewConfiguration *)c forNavigationAction:(WKNavigationAction *)a windowFeatures:(WKWindowFeatures *)f { if ([a.request.URL.scheme isEqualToString:@"https"]) [NSWorkspace.sharedWorkspace openURL:a.request.URL]; return nil; }
 - (void)webView:(WKWebView *)w runOpenPanelWithParameters:(WKOpenPanelParameters *)p initiatedByFrame:(WKFrameInfo *)f completionHandler:(void (^)(NSArray<NSURL *> *))d { NSOpenPanel *o = [NSOpenPanel openPanel]; o.allowsMultipleSelection = p.allowsMultipleSelection; [o beginSheetModalForWindow:win completionHandler:^(NSModalResponse r) { d(r == NSModalResponseOK ? o.URLs : nil); }]; }
-- (void)webViewWebContentProcessDidTerminate:(WKWebView *)w { ready = NO; if (work) [self want:NO]; [w.superview ? self : self page:w.frame]; win.contentView = self.web; }
+- (void)webViewWebContentProcessDidTerminate:(WKWebView *)w { ready = NO; if (work) [self want:NO]; [self page:w.frame]; win.contentView = self.web; } // the page fell over: it starts again
 
 - (void)applicationDidFinishLaunching:(NSNotification *)n {
   NSMenu *bar = [NSMenu new]; void (^menu)(NSString *, NSArray *) = ^(NSString *t, NSArray *items) { NSMenuItem *i = [NSMenuItem new]; NSMenu *m = [[NSMenu alloc] initWithTitle:t]; for (NSArray *x in items) { NSMenuItem *y = [m addItemWithTitle:x[0] action:NSSelectorFromString(x[1]) keyEquivalent:x[2]]; if (x.count > 3) y.keyEquivalentModifierMask = [x[3] unsignedIntegerValue]; } i.submenu = m; [bar addItem:i]; };
@@ -217,7 +219,20 @@ static BOOL sounds(Ear *e, double t) { return e && t - e.loud < HUSH; }
   if (![win setFrameUsingName:@"MPK play-along"]) [win center]; [win setFrameAutosaveName:@"MPK play-along"]; [self midi];
   for (NSString *s in @[ @"com.spotify.client.PlaybackStateChanged", @"com.apple.Music.playerInfo" ]) [NSDistributedNotificationCenter.defaultCenter addObserver:self selector:@selector(told:) name:s object:nil suspensionBehavior:NSNotificationSuspensionBehaviorDeliverImmediately]; // also while another window is in front
   [self listen]; [win makeKeyAndOrderFront:nil]; [NSApp activateIgnoringOtherApps:YES];
+#ifdef TEST
+  [NSTimer scheduledTimerWithTimeInterval:0.1 target:self selector:@selector(testing) userInfo:nil repeats:YES];
+#endif
 }
+#ifdef TEST
+/** Only for the cloud Macs (mac/test/run.js) and never in what the installer builds: writes down what the page shows, does what a test asks, and takes its picture. */
+- (void)testing {
+  NSString *dir = @"/tmp/mpk-test/", *(^file)(NSString *) = ^(NSString *n) { NSString *p = [dir stringByAppendingString:n], *t = [NSString stringWithContentsOfFile:p encoding:NSUTF8StringEncoding error:nil]; if (t) [NSFileManager.defaultManager removeItemAtPath:p error:nil]; return t; };
+  NSString *js = file(@"do.js"), *shot = file(@"shot"); static NSString *state; static NSMutableString *all; if (!state) state = [NSString stringWithContentsOfFile:[dir stringByAppendingString:@"state.js"] encoding:NSUTF8StringEncoding error:nil]; if (!all) all = [NSMutableString new];
+  if (js) [self.web evaluateJavaScript:js completionHandler:^(id r, NSError *e) { if (e) { [all appendFormat:@"{\"error\":\"%@\"}\n", e.userInfo[@"WKJavaScriptExceptionMessage"]]; } }];
+  if (shot) [self.web takeSnapshotWithConfiguration:nil completionHandler:^(NSImage *i, NSError *e) { [[[NSBitmapImageRep imageRepWithData:i.TIFFRepresentation] representationUsingType:NSBitmapImageFileTypePNG properties:@{}] writeToFile:[dir stringByAppendingString:shot] atomically:YES]; }];
+  double a = now(); [self.web evaluateJavaScript:state completionHandler:^(id r, NSError *e) { [all appendFormat:@"{\"a\":%.3f,\"b\":%.3f,\"s\":%@}\n", a, now(), [r isKindOfClass:NSString.class] ? r : @"null"]; [all writeToFile:[dir stringByAppendingString:@"log.jsonl"] atomically:YES encoding:NSUTF8StringEncoding error:nil]; }];
+}
+#endif
 - (BOOL)applicationShouldTerminateAfterLastWindowClosed:(NSApplication *)a { return YES; }
 - (BOOL)applicationSupportsSecureRestorableState:(NSApplication *)a { return YES; }
 @end

@@ -17,6 +17,7 @@
     onsound: null,    // (samples, second of the page's clock at their end)
     onsong: null,     // who plays: { key, name, id, title, by, others: [{ key, name }] }
     onmay: null,      // "asking", "yes" or "no"
+    mac: function (ms) { return ms - off; }, // a moment of the page on the Mac's clock
     /** The page is up: from here on the app may speak to it. */
     open: function () { return clock(8).then(function () { setInterval(function () { clock(5); }, 20000); return ask("ready"); }); }, // after a Mac has slept, the zeros lie elsewhere
     /** Hear the app that plays. Comes back when the Mac allows it. */
