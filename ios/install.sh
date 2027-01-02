@@ -32,7 +32,7 @@ mkdir -p "$home" || stop "$home could not be written."
 [ ! -d "$dest" ] || mv "$dest" "$work/before" || stop "The project already there could not be moved."
 if ! cp -R "$new" "$dest"; then rm -rf "$dest"; [ ! -d "$work/before" ] || mv "$work/before" "$dest"; stop "The project could not be put in $home."; fi
 byhand() { echo "$1"; open "$dest" || echo "It did not open by itself: it is $dest"; echo "$2"; exit 0; }
-hand="NEXT, in Xcode: 1. Settings, Apple Accounts: add your Apple account if it isn't there. 2. Click PlayAlong, then Signing & Capabilities (Set Up Signing if it shows), and pick your name under Team. 3. Pick your iPad at the top and press the play button."
+hand="NEXT, in Xcode: if it first asks what to install, leave only iOS on, press Download & Install, and paste this line again once that is done. Then 1. Settings, Apple Accounts: add your Apple account if it isn't there. 2. Click PlayAlong, then Signing & Capabilities (Set Up Signing if it shows), and pick your name under Team. 3. Pick your iPad at the top and press the play button."
 [ -n "$team" ] || byhand "ok   the app is ready. Xcode has no name to put on it yet." "$hand"
 
 # Which iPad: paired with this Mac, and plugged in.

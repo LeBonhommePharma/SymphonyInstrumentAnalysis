@@ -38,7 +38,7 @@ jobs:
       - uses: actions/checkout@v4
       - name: Build the page and the song
         run: |
-          set -e; mkdir -p build; python3 mac/build.py build; node mac/test/songs.js build one 3 44
+          set -e; mkdir -p build; python3 mac/build.py build; node mac/test/songs.js build one 3 160 # six minutes: on a busy cloud Mac a shorter song is over before the test is
           v=$(xcrun simctl list runtimes | sed -n 's/^iOS \([0-9.]*\) .*/\1/p' | sort -V | tail -1); x="/Applications/Xcode_$v.app"; [ ! -d "$x" ] || sudo xcode-select -s "$x"; echo "the newest pretend iPad here has iPadOS $v"; xcodebuild -version
       - name: Play to it
         timeout-minutes: 25
