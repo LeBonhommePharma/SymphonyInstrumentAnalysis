@@ -18,8 +18,9 @@ function against(rows, t0, part) { const off = [], ch = []; rows.forEach(x => { 
 fs.rmSync(D, { recursive: true, force: true }); fs.mkdirSync(D, { recursive: true }); fs.copyFileSync(here + "/state.js", D + "/state.js");
 console.log(sh("sw_vers -productVersion")); sh(`${B}/out BlackHole2ch_UID`);
 
-// 1. The installer, as it is given to you
-let r = spawnSync("bash", [B + "/mpk-play-along.sh"], { encoding: "utf8" }), lines = (r.stdout + r.stderr).trim().split("\n"); console.log(lines.map(l => "     | " + l).join("\n"));
+// 1. The installer, with the line you paste, in the Mac's own shell
+fs.mkdirSync(process.env.HOME + "/Downloads", { recursive: true }); fs.copyFileSync(B + "/mpk-play-along.sh", process.env.HOME + "/Downloads/mpk-play-along.sh");
+let r = spawnSync("zsh", ["-c", 'bash "$(ls -t ~/Downloads/mpk-play-along* | head -1)"'], { encoding: "utf8" }), lines = (r.stdout + r.stderr).trim().split("\n"); console.log(lines.map(l => "     | " + l).join("\n"));
 ok("the installer builds, checks itself and opens the app", r.status === 0 && /^DONE: MPK play-along is open/.test(lines[lines.length - 1]) && lines.some(l => /^ok {3}the page: ok/.test(l)), lines[lines.length - 1]); wait(3); ok("it is running, from your own Applications folder", !!sh("pgrep -x 'MPK play-along'", true)); ok("and is signed as one piece", sh(`codesign --verify --strict '${APP}' && echo fine`).endsWith("fine")); quit();
 
 // 2. The same source, and it may be looked at

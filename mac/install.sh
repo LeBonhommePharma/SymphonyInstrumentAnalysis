@@ -20,7 +20,7 @@ app="$work/$name.app/Contents"; bin="$app/MacOS/$name"; mkdir -p "$app/MacOS" "$
 xcrun clang -fobjc-arc -O2 -Wno-deprecated-declarations -mmacosx-version-min=15.0 -framework Cocoa -framework CoreAudio -framework CoreMIDI -framework WebKit "$work/main.m" -o "$bin" 2>"$work/clang.txt" || { cat "$work/clang.txt"; stop "It did not build on this Mac."; }
 # What the finished program can do is read from the program itself: every call it can make to the Mac is listed there by name.
 xcrun nm -u "$bin" >"$work/calls.txt" 2>/dev/null; grep -q AudioHardwareCreateProcessTap "$work/calls.txt" || stop "What it can do could not be read."
-if grep -E "#BANNED#" "$work/calls.txt"; then stop "It could press keys, look at your screen, use the network or save sound, and it must not."; fi
+grep -E '#BANNED#' "$work/calls.txt"; case $? in 0) stop "It could press keys, look at your screen, use the network or save sound, and it must not.";; 1) ;; *) stop "What it can do could not be checked.";; esac
 echo "ok   it can't press a key, look at your screen, use the network or save a sound"
 codesign --force --sign - --identifier "$id" "$work/$name.app" >/dev/null 2>&1 || stop "It could not be signed."
 "$bin" --check || stop "Its own check failed on this Mac."

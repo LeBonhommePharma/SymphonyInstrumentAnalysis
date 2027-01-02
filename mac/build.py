@@ -66,6 +66,7 @@ def installer(h):
         doc.append(f"cat > \"{to}\" <<'{end}'\n{text.rstrip(chr(10))}\n{end}")
     icon = base64.encodebytes((HERE / "icon.icns").read_bytes()).decode().rstrip("\n")
     doc.append(f"base64 --decode > \"$app/Resources/icon.icns\" <<'END_OF_ICON'\n{icon}\nEND_OF_ICON")
+    assert "'" not in BANNED, "it stands between single quotes"
     return once(once(read(HERE / "install.sh"), "#FILES#", "\n".join(doc)), "#BANNED#", BANNED)
 
 
