@@ -1,0 +1,33 @@
+/** What the page says differently as an app of the iPad. It goes in after docs/play/words.js, only in that app (mac/build.py). */
+I18N.extend({
+  en: {
+    playWayMacS: "Whatever plays on this iPad, in any app, as you hear it in your headphones. Apple asks each time: pick the whole screen",
+    playNowMac: "Playing on this iPad", playThisMac: "This iPad",
+    playMacQuiet: "Press play in your music app and come back here. The road starts by itself.",
+    playMacAsk: "In Apple's window, pick the whole screen and start. Only its sound is used, and nothing is saved.",
+    playMacDeafT: "This app can't hear the others yet.", playMacDeaf: "Let it hear your music", playMacDeafS: "Opens Apple's window. Pick the whole screen there, and it starts by itself",
+    playPadOld: "This iPad can't hand over what plays in other apps without your own notes in it. iPadOS 27.2 or later can. Until then, play the song on a speaker and pick Playing in the room.",
+    playPlugNone: "Nothing is plugged in yet. Plug the MPK into the USB-C port and it connects by itself. If its screen stays dark, it needs a hub with its own power.",
+    playPlugBroke: "The iPad could not open the keyboard. Unplug it and plug it back in.",
+    playWayRoomS: "Through the microphone, with this app on headphones",
+    playSetNote: "No MPK here? Tap the keys. With a computer keyboard on the iPad, A to K are the keys from the middle C, shift goes one octave down, 1 to 4 are the pads and space starts.",
+    playSetPrivacy: "What you play stays on this iPad. Nothing is recorded or sent.",
+    playNoDecode: "the iPad can't read that kind of sound", playNoSound: "This iPad gives the app no sound right now, so it can only judge your hits.",
+    playLagWhy: "You land {ms} ms {side} on average with little spread. If that is your headphones' delay and not your hand, take it off.",
+  },
+  fr: {
+    playWayMacS: "Ce qui joue sur cet iPad, dans n’importe quelle app, comme dans ton casque. Apple demande chaque fois : choisis tout l’écran",
+    playNowMac: "Elle joue sur cet iPad", playThisMac: "Cet iPad",
+    playMacQuiet: "Lance une chanson dans ton app de musique et reviens ici. La route part toute seule.",
+    playMacAsk: "Dans la fenêtre d’Apple, choisis tout l’écran et démarre. Seul le son sert, et rien n’est gardé.",
+    playMacDeafT: "Cette app n’entend pas encore les autres.", playMacDeaf: "Laisse-la entendre ta musique", playMacDeafS: "Ouvre la fenêtre d’Apple. Choisis-y tout l’écran, et ça part tout seul",
+    playPadOld: "Cet iPad ne peut pas donner ce qui joue dans les autres apps sans tes propres notes dedans. iPadOS 27.2 ou plus récent le peut. D’ici là, joue la chanson sur un haut-parleur et prends Elle joue dans la pièce.",
+    playPlugNone: "Rien n’est branché. Branche le MPK dans le port USB-C et il se connecte tout seul. Si son écran reste noir, il lui faut un hub qui a sa propre alimentation.",
+    playPlugBroke: "L’iPad n’a pas pu ouvrir le clavier. Débranche-le et rebranche-le.",
+    playWayRoomS: "Par le micro, avec cette app dans un casque",
+    playSetNote: "Pas de MPK ? Touche les touches. Avec un clavier d’ordinateur sur l’iPad, la rangée du milieu donne les touches depuis le do du milieu, majuscule descend d’une octave, 1 à 4 sont les pads et espace démarre.",
+    playSetPrivacy: "Ce que tu joues reste sur cet iPad. Rien n’est enregistré ni envoyé.",
+    playNoDecode: "l’iPad ne lit pas ce genre de son", playNoSound: "Cet iPad ne donne pas de son à l’app en ce moment, elle peut seulement juger tes frappes.",
+    playLagWhy: "Tu tombes {ms} ms {side} en moyenne, avec peu de dispersion. Si c’est le délai de ton casque et pas ta main, retire-le.",
+  },
+});

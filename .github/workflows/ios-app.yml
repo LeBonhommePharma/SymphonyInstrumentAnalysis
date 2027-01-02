@@ -1,0 +1,48 @@
+# The iPad app around the Play page, built on a cloud Mac and tried on a pretend iPad with a pretend MPK and a song whose chords are known.
+name: iPad app
+
+on:
+  push:
+    branches: [ear-on-ipad]
+    paths: ["ios/PlayAlong.swiftpm/**", "ios/words.js", "ios/test/**", "mac/build.py", "mac/host.js", ".github/workflows/ios-app.yml"]
+  pull_request:
+    paths: ["ios/PlayAlong.swiftpm/**", "ios/words.js", "ios/test/**", "mac/build.py", "mac/host.js", "docs/play/**", ".github/workflows/ios-app.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-app-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  play:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-26, xcode-27]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash {0}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build the page and the song
+        run: |
+          set -e; mkdir -p build; python3 mac/build.py build; node mac/test/songs.js build one 3 44
+          ls -d /Applications/Xcode*; x=$(ls -d /Applications/Xcode_*.app | grep -iv beta | sort -V | tail -1); echo "$x"; sudo xcode-select -s "$x"; xcrun simctl list runtimes | grep iOS
+      - name: Play to it
+        timeout-minutes: 25
+        run: node ios/test/run.js build >pad.txt 2>&1
+      - name: What came of it
+        if: always()
+        run: cat pad.txt
+      - name: What it looked like
+        if: always()
+        run: cat /tmp/mpk-pad/pics.txt
+      - name: Keep what it drew and said
+        if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: "ios-app-${{ matrix.os }}", path: "/tmp/mpk-pad", if-no-files-found: ignore, retention-days: 7 }

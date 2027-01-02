@@ -1,14 +1,16 @@
 #!/usr/bin/env python3
-"""The Mac app around the Play page.
+"""The Mac app and the iPad app around the Play page.
 
-    python3 mac/build.py OUT      writes OUT/page.html (docs/play/ as one file, with mac/host.js in front) and OUT/mpk-play-along.sh (the installer)
+    python3 mac/build.py OUT      writes OUT/page.html (docs/play/ as one file, with mac/host.js in front), OUT/mpk-play-along.sh (the Mac's installer)
+                                  and OUT/PlayAlong.swiftpm (the iPad app, ready to open in Xcode, the page in it)
 
 The installer is one text file. It carries the page and the source, and builds the program with Apple's own compiler on the Mac it runs on.
 """
-import base64, pathlib, re, sys
+import base64, pathlib, re, shutil, sys
 
 HERE = pathlib.Path(__file__).resolve().parent
 DOCS = HERE.parent / "docs"
+IOS = HERE.parent / "ios"
 SITE = "https://thebonhomme.com/SymphonyInstrumentAnalysis/"
 SCRIPTS = ["../i18n.js", "words.js", "midi.js", "score.js", "sound.js", "stage.js", "hear.js", "climb.js", "deck.js", "follow.js", "app.js"]
 # The page holds everything it needs, so it is allowed nothing from outside. blob: is its own sound program.
@@ -40,7 +42,7 @@ def once(h, old, new):
     return h.replace(old, new)
 
 
-def page():
+def page(pad=False):
     play, h = DOCS / "play", read(DOCS / "play/index.html")
     css = "".join(read(DOCS / p) for p in ("ds/tokens.css", "ds/bonhomme.css", "play/play.css"))
     css = re.sub(r"url\(['\"]?(fonts/[^'\")]+)['\"]?\)", lambda m: "url(" + data(DOCS / "ds" / m.group(1), "font/woff2") + ")", css)
@@ -49,7 +51,8 @@ def page():
     h = re.sub(r'  <meta (?:property="og:|name="description")[^>]*>\n', "", h)
     h = once(h, '  <script src="../theme.js"></script>', f'  <meta http-equiv="Content-Security-Policy" content="{CSP}">\n  <style>\n{css}\n  </style>\n  {script(read(HERE / "host.js"))}\n  {script(read(DOCS / "theme.js"))}')
     for f in SCRIPTS:
-        h = once(h, f'  <script src="{f}"></script>', "  " + script(read(DOCS / "i18n.js" if f.startswith("..") else play / f)))
+        own = "\n  " + script(read(IOS / "words.js")) if pad and f == "words.js" else ""
+        h = once(h, f'  <script src="{f}"></script>', "  " + script(read(DOCS / "i18n.js" if f.startswith("..") else play / f)) + own)
     for f in ("keys.webp", "pads.webp"):
         h = once(h, f'src="{f}"', f'src="{data(play / f, "image/webp")}"')
     h = once(h, 'href="mpk-map.jpg"', f'href="{data(play / "mpk-map.jpg", "image/jpeg")}"')
@@ -79,4 +82,8 @@ if __name__ == "__main__":
     h = page()
     (out / "page.html").write_text(h, encoding="utf8")
     (out / "mpk-play-along.sh").write_text(installer(h), encoding="utf8")
+    pad = out / "PlayAlong.swiftpm"
+    shutil.rmtree(pad, ignore_errors=True)
+    shutil.copytree(IOS / "PlayAlong.swiftpm", pad)
+    (pad / "page.html").write_text(page(pad=True), encoding="utf8")
     print(f"page {len(h) // 1024} KB, installer {(out / 'mpk-play-along.sh').stat().st_size // 1024} KB")

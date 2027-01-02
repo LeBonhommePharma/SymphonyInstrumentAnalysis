@@ -541,7 +541,8 @@
   var gone = 0, back = false; // back: the Mac app takes the song up again once you can see it
   function pause() { if (!S.run && !(S.starting && S.song && S.song.live)) return; back = !!window.HOST && !!S.song.live; stop(); coach(t("playSayPaused")); }
   function leash() { clearTimeout(gone); if (document.hidden) gone = setTimeout(pause, 180000); }
-  document.addEventListener("visibilitychange", function () { leash(); if (document.hidden && S.run) S.run.left = true; if (document.hidden && S.run && !S.song.live) pause(); if (!document.hidden && back) { back = false; if (S.shelf === "any" && !S.run) F.listen("mac"); } });
+  document.addEventListener("visibilitychange", function () { leash(); if (!document.hidden && sound && sound.ctx.state !== "running") sound.ctx.resume(); // a phone or an iPad may have silenced it while you were away
+    if (document.hidden && S.run) S.run.left = true; if (document.hidden && S.run && !S.song.live) pause(); if (!document.hidden && back) { back = false; if (S.shelf === "any" && !S.run) F.listen("mac"); } });
 
   /* ───────── Buttons ───────── */
   function pick(id, fn) { $(id).addEventListener("click", function (e) { var b = e.target.closest("button"); if (b && b.dataset.v) fn(b.dataset.v); }); }
@@ -577,6 +578,6 @@
   F = PLAY_FOLLOW.make({ S: S, t: t, $: $, kept: kept, keep: keep, html: html, svg: svg, coach: coach, noteName: noteName, wake: wake, heardAt: heardAt, choose: choose, empty: empty, start: start, end: end, paint: paint, notes: notes, span: function () { return V.span; } });
   if (kept.shelf === "any" || window.HOST) shelf("any"); else choose(lesson());
   greet();
-  if (window.HOST) window.HOST.open().then(function () { if (!S.run && S.shelf === "any" && !F.src && !F.busy) F.listen("mac"); }); // opened to play along: it listens at once
+  if (window.HOST) window.HOST.open().then(function () { if (window.HOST.kind === "mac" && !S.run && S.shelf === "any" && !F.src && !F.busy) F.listen("mac"); }); // opened to play along: it listens at once
   window.PLAY = { S: S, view: function () { paintStage(); return V; }, stage: function () { return stage; }, onMidi: onMidi, start: start, stop: stop, choose: choose, openFile: openFile, mpk: mpk, tick: tick, follow: F, shelf: shelf, step: step }; // for the page test
 })();
