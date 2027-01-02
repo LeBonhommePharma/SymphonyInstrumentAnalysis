@@ -104,7 +104,7 @@ static Who *whoIs(pid_t pid) {
 @end
 @implementation App {
   NSWindow *win; BOOL ready, want, going, asked, answered; NSString *may, *said; id<NSObject> awake;
-  dispatch_queue_t work; dispatch_source_t beat; NSMutableDictionary<NSNumber *, Who *> *known; NSMutableDictionary<NSString *, Ear *> *ears; Ear *song; NSString *held; double rebuilt; // only on `work`
+  dispatch_queue_t work; dispatch_source_t beat; NSMutableDictionary<NSNumber *, Who *> *known; NSMutableDictionary<NSString *, Ear *> *ears; Ear *song; NSString *held, *calls; // only on `work`. calls: an app that plays but has the microphone open
   NSMutableDictionary<NSString *, NSDictionary *> *notes;      // what Spotify and Music said they play, by app. Only on `work`
   NSMutableDictionary<NSString *, NSArray *> *over;            // the app you picked -> the apps it was picked over
   MIDIClientRef client; MIDIPortRef port; NSMutableArray<NSNumber *> *sources;
@@ -132,17 +132,20 @@ static void request(void (^done)(BOOL)) { // the Mac asks you, once void *l = dl
 - (void)keepAwake:(BOOL)y { if (y && !awake) awake = [NSProcessInfo.processInfo beginActivityWithOptions:NSActivityUserInitiated | NSActivityIdleDisplaySleepDisabled reason:@"A song is being played along to"]; else if (!y && awake) { [NSProcessInfo.processInfo endActivity:awake]; awake = nil; } } // hands on the MPK look like nobody to a Mac
 
 - (void)look {
-  if (!want) return; [self gate]; if (!going) return; double t = now(); NSMutableDictionary<NSString *, NSMutableSet *> *play = [NSMutableDictionary new]; NSMutableDictionary<NSString *, Who *> *apps = [NSMutableDictionary new]; NSMutableSet *out = [NSMutableSet new], *live = [NSMutableSet new];
+  if (!want) return; [self gate]; if (!going) return; double t = now(); NSMutableDictionary<NSString *, NSMutableSet *> *play = [NSMutableDictionary new]; NSMutableDictionary<NSString *, Who *> *apps = [NSMutableDictionary new]; NSMutableSet *out = [NSMutableSet new], *live = [NSMutableSet new]; NSString *call = nil; // out: on a call
   for (NSNumber *p in list(kAudioObjectSystemObject, kAudioHardwarePropertyProcessObjectList, kAudioObjectPropertyScopeGlobal)) {
     AudioObjectID o = p.unsignedIntValue; [live addObject:p]; BOOL plays = number(o, kAudioProcessPropertyIsRunningOutput, kAudioObjectPropertyScopeGlobal), hears = number(o, kAudioProcessPropertyIsRunningInput, kAudioObjectPropertyScopeGlobal); if (!plays && !hears && !known[p]) continue;
-    Who *w = known[p] ?: (known[p] = whoIs((pid_t)number(o, kAudioProcessPropertyPID, kAudioObjectPropertyScopeGlobal))); if (w.own || w.game) continue; if (hears) [out addObject:w.key]; // on a call
+    Who *w = known[p] ?: (known[p] = whoIs((pid_t)number(o, kAudioProcessPropertyPID, kAudioObjectPropertyScopeGlobal))); if (w.own || w.game) continue; if (hears) { [out addObject:w.key]; if (plays) call = w.name; }
     if (plays || [ears[w.key].from containsObject:p]) { apps[w.key] = w; if (!play[w.key]) play[w.key] = [NSMutableSet new]; [play[w.key] addObject:p]; }
   }
   for (NSNumber *p in known.allKeys) if (![live containsObject:p]) [known removeObjectForKey:p];
   for (NSString *k in ears.allKeys) { Ear *e = ears[k]; BOOL gone = !play[k] || [out containsObject:k], deaf = t - MAX(e.loud, e.opened) > 20000; // an ear that hears nothing for long is opened anew: a tap can go deaf
     if (gone || ![e.from isEqual:play[k]] || e.stale || deaf) { [e close]; e.give = nil; [ears removeObjectForKey:k]; if (!gone) [self hear:k as:apps[k].name from:play[k] like:e]; else if (e == song) song = nil; } }
   for (NSString *k in play) if (!ears[k] && ![out containsObject:k]) [self hear:k as:apps[k].name from:play[k] like:nil];
-  [self choose];
+  calls = call; [self choose];
+#ifdef TEST
+  NSMutableString *d = [NSMutableString new]; for (NSNumber *p in known) { Who *w = known[p]; UInt32 o = p.unsignedIntValue; [d appendFormat:@"%@ pid %u %@ [%@] own %d game %d plays %u mic %u\n", p, number(o, kAudioProcessPropertyPID, kAudioObjectPropertyScopeGlobal), w.name, w.key, w.own, w.game, number(o, kAudioProcessPropertyIsRunningOutput, kAudioObjectPropertyScopeGlobal), number(o, kAudioProcessPropertyIsRunningInput, kAudioObjectPropertyScopeGlobal)]; } for (Ear *e in ears.allValues) [d appendFormat:@"ear %@ heard %.0f ms ago, opened %.0f ms ago, on %d\n", e.key, t - e.loud, t - e.opened, e.on]; [d writeToFile:@"/tmp/mpk-test/native.txt" atomically:YES encoding:NSUTF8StringEncoding error:nil];
+#endif
 }
 - (void)hear:(NSString *)k as:(NSString *)name from:(NSSet *)from like:(Ear *)was {
   Ear *e = [Ear new]; e.key = k; e.name = name; e.from = from; if (was) { e.loud = was.loud; e.since = was.since; } __weak App *me = self; e.give = ^(NSData *x, double end) { [me say:@"sound" with:@[ [x base64EncodedStringWithOptions:0], @(end) ]]; };
@@ -159,7 +162,7 @@ static BOOL sounds(Ear *e, double t) { return e && t - e.loud < HUSH; }
 }
 - (void)follow:(Ear *)to among:(NSArray<Ear *> *)all {
   if (to != song) { song.on = NO; to.on = YES; song = to; } NSMutableArray *others = [NSMutableArray new]; for (Ear *e in [all sortedArrayUsingDescriptors:@[ [NSSortDescriptor sortDescriptorWithKey:@"name" ascending:YES], [NSSortDescriptor sortDescriptorWithKey:@"key" ascending:YES] ]]) if (e != to) [others addObject:@{ @"key" : e.key, @"name" : e.name }];
-  NSDictionary *n = to ? notes[to.key] : nil, *s = @{ @"key" : to.key ?: @"", @"name" : to.name ?: @"", @"id" : n[@"id"] ?: @"", @"title" : n[@"title"] ?: @"", @"by" : n[@"by"] ?: @"", @"late" : @(to ? round(10 * (delayOf(to.from.anyObject.unsignedIntValue) - to.early)) / 10 : 0), @"others" : others };
+  NSDictionary *n = to ? notes[to.key] : nil, *s = @{ @"key" : to.key ?: @"", @"name" : to.name ?: @"", @"id" : n[@"id"] ?: @"", @"title" : n[@"title"] ?: @"", @"by" : n[@"by"] ?: @"", @"late" : @(to ? round(10 * (delayOf(to.from.anyObject.unsignedIntValue) - to.early)) / 10 : 0), @"others" : others, @"call" : calls ?: @"" };
   NSString *j = [[NSString alloc] initWithData:[NSJSONSerialization dataWithJSONObject:s options:NSJSONWritingSortedKeys error:nil] encoding:NSUTF8StringEncoding]; if ([j isEqualToString:said]) return; said = j; [self say:@"song" with:@[ s ]];
 }
 /** hand: you pressed that app's name, and that is remembered. Otherwise the page found no beat in this one and tries the next. */

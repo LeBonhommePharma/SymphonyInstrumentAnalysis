@@ -232,7 +232,7 @@
       if (had) Array.prototype.forEach.call(box.children, function (b) { if (b.dataset.app === had) b.focus(); });
     };
     /** What to say while there is no beat to follow. */
-    F.hearing = function () { var src = F.src, q = src.live.quiet; if (src.kind !== "mac") return t(q ? "playQuiet" : "playHearing"); return q || !src.who || !src.who.key ? t("playMacQuiet") : t("playMacHearing", { name: src.name }); };
+    F.hearing = function () { var src = F.src, q = src.live.quiet; if (src.kind !== "mac") return t(q ? "playQuiet" : "playHearing"); return q || !src.who || !src.who.key ? src.who && src.who.call ? t("playMacCall", { name: src.who.call }) : t("playMacQuiet") : t("playMacHearing", { name: src.name }); };
     /** A tab, a screen or the room. The question to the person goes first: browsers only allow it right after a click. */
     F.listen = function (kind) {
       if (kind === "mac") return F.hearMac();

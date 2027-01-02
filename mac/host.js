@@ -15,7 +15,7 @@
     rate: 48000,      // samples a second of what comes in
     late: 0,          // seconds from a sound's time to the ear: what the headphones hold back
     onsound: null,    // (samples, second of the page's clock at their end)
-    onsong: null,     // who plays: { key, name, id, title, by, others: [{ key, name }] }
+    onsong: null,     // who plays: { key, name, id, title, by, others: [{ key, name }], call: an app left alone because its microphone is open }
     onmay: null,      // "asking", "yes" or "no"
     mac: function (ms) { return ms - off; }, // a moment of the page on the Mac's clock
     /** The page is up: from here on the app may speak to it. */
