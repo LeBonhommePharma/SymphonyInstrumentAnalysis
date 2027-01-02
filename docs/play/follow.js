@@ -102,7 +102,7 @@
     /** One frame of a song that is playing now. Returns false while there is no beat to follow: the road waits and nothing is judged. */
     F.live = function (r, ms) {
       var src = F.src, L = src.live, s = S.song, k = S.take, away = r.locked && (r.left || ms - r.last > 1000), news = L.think(3, function () { return performance.now(); }), sec = src.second(ms); r.last = ms; r.left = false; F.quiet = L.quiet; // away: the page was out of sight
-      r.hold = L.still > 0; // the song may have stopped: until it sounds again or the silence is known for one, no note is called missed
+      r.hold = L.still > 0 || !!S.out; // the song may have stopped: until it sounds again or the silence is known for one, no note is called missed. Nor while the MPK is unplugged
       if (!L.at || L.quiet) { // a pause, the end of a song, or the person said the beat is wrong: what was due since then is nobody's miss
         if (r.locked && !r.gap) { var from = L.at ? Math.min(r.pos, L.pos(L.ear.seconds - L.still)) : r.pos; P.only(s, k, function (n) { return n.state; }); grade(from); F.shut = F.runs.length; A.notes(); r.gap = true; }
         return false;
