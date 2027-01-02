@@ -1,0 +1,38 @@
+name: Mac app
+
+on:
+  push:
+    branches: [ear-on-device]
+    paths: ["mac/**", ".github/workflows/mac-app.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mac-app-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  probe:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-26, xcode-27]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: What this Mac is
+        run: |
+          sw_vers; csrutil status; whoami; xcrun clang --version | head -1; xcrun --show-sdk-version
+          system_profiler SPAudioDataType | head -40
+          for d in "/Library/Application Support/com.apple.TCC/TCC.db" "$HOME/Library/Application Support/com.apple.TCC/TCC.db"; do echo "== $d"; sudo sqlite3 "$d" 'select service,client,client_type,auth_value from access' | head -30; sudo sqlite3 "$d" '.schema access'; done
+          launchctl managername; ls /Library/Audio/Plug-Ins/HAL 2>/dev/null
+          grep -n "bundleIDs\|processRestore\|API_AVAILABLE" "$(xcrun --show-sdk-path)/System/Library/Frameworks/CoreAudio.framework/Headers/CATapDescription.h"
+          ls "$(xcrun --show-sdk-path)/System/Library/Frameworks/CoreAudio.framework/Headers"
+      - name: A sound device to play through
+        run: |
+          brew install --cask blackhole-2ch 2>&1 | tail -5 || true
+          sudo killall coreaudiod || true; sleep 4
+          system_profiler SPAudioDataType | head -60
