@@ -23,7 +23,7 @@ xcrun nm -u "$bin" >"$work/calls.txt" 2>/dev/null; grep -q AudioHardwareCreatePr
 grep -E '#BANNED#' "$work/calls.txt"; case $? in 0) stop "It could press keys, look at your screen, use the network or save sound, and it must not.";; 1) ;; *) stop "What it can do could not be checked.";; esac
 echo "ok   it can't press a key, look at your screen, use the network or save a sound"
 codesign --force --sign - --identifier "$id" "$work/$name.app" >/dev/null 2>&1 || stop "It could not be signed."
-"$bin" --check || stop "Its own check failed on this Mac."
+"$bin" --check 2>"$work/check.txt" || stop "Its own check failed on this Mac."
 quit
 mkdir -p "$HOME/Applications" || stop "Your Applications folder could not be written."
 if [ -d "$dest" ]; then mv "$dest" "$work/before.app" || stop "The version already there could not be moved."; fi

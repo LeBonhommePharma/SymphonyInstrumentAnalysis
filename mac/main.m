@@ -103,7 +103,7 @@ static Who *whoIs(pid_t pid) {
 - (void)page:(NSRect)r; - (void)midi;
 @end
 @implementation App {
-  NSWindow *win; BOOL ready, want, going, asked, answered; NSString *may, *said; id<NSObject> awake;
+  NSWindow *win; BOOL ready, want, going, asked, answered, yes, went; NSString *may, *said; id<NSObject> awake;
   dispatch_queue_t work; dispatch_source_t beat; NSMutableDictionary<NSNumber *, Who *> *known; NSMutableDictionary<NSString *, Ear *> *ears; Ear *song; NSString *held, *calls, *began; // only on `work`. held: picked by hand or by the page. calls: an app that plays but has the microphone open. began: one that just said it starts a song
   NSMutableDictionary<NSString *, NSDictionary *> *notes;      // what Spotify and Music said they play, by app. Only on `work`
   NSMutableDictionary<NSString *, NSArray *> *over;            // the app you picked -> the apps it was picked over
@@ -119,10 +119,15 @@ static Who *whoIs(pid_t pid) {
 static int allowed(void) { static Allowed f; static dispatch_once_t once; dispatch_once(&once, ^{ void *l = dlopen("/System/Library/PrivateFrameworks/TCC.framework/TCC", RTLD_LAZY); f = l ? (Allowed)dlsym(l, "TCCAccessPreflight") : NULL; }); return f ? f(CFSTR("kTCCServiceAudioCapture"), NULL) : 0; } // 0 yes, 1 no, 2 not asked yet. A Mac that can't say is simply tried
 static void request(void (^done)(BOOL)) { // the Mac asks you, once void *l = dlopen("/System/Library/PrivateFrameworks/TCC.framework/TCC", RTLD_LAZY); Request f = l ? (Request)dlsym(l, "TCCAccessRequest") : NULL; if (f) f(CFSTR("kTCCServiceAudioCapture"), NULL, ^(Boolean y) { done(y); }); else done(YES);
 }
+/** You come back from System Settings. A Mac can go on telling a program that is open what it told it at first, so if it still says no, the program opens itself anew and asks again. */
+- (void)applicationDidBecomeActive:(NSNotification *)n {
+  if (!went) return; went = NO; dispatch_after(dispatch_time(DISPATCH_TIME_NOW, NSEC_PER_SEC), work, ^{ if (!allowed()) return; dispatch_async(dispatch_get_main_queue(), ^{
+    NSWorkspaceOpenConfiguration *c = [NSWorkspaceOpenConfiguration configuration]; c.createsNewApplicationInstance = YES; [NSWorkspace.sharedWorkspace openApplicationAtURL:NSBundle.mainBundle.bundleURL configuration:c completionHandler:^(NSRunningApplication *a, NSError *e) { if (a) dispatch_async(dispatch_get_main_queue(), ^{ [NSApp terminate:nil]; }); }]; }); });
+}
 - (void)may:(NSString *)m { if ([m isEqualToString:may]) return; may = m; [self say:@"may" with:@[ m ]]; }
 - (void)gate { // on `work`, at every look while the page wants a song
-  int a = allowed(); if (!a) { [self may:@"yes"]; going = YES; return; } if (going) { going = NO; [self drop]; }
-  if (a == 1 || answered) { [self may:@"no"]; return; } [self may:@"asking"]; if (asked) return; asked = YES; request(^(BOOL y) { dispatch_async(self->work, ^{ self->answered = !y; [self look]; }); });
+  int a = allowed(); if (a == 2 && yes) a = 0; if (!a) { [self may:@"yes"]; going = YES; return; } if (going) { going = NO; [self drop]; }
+  if (a == 1 || answered) { [self may:@"no"]; return; } [self may:@"asking"]; if (asked) return; asked = YES; request(^(BOOL y) { dispatch_async(self->work, ^{ self->answered = !y; self->yes = y; [self look]; }); });
 }
 
 #pragma mark Who plays
@@ -200,7 +205,7 @@ static BOOL sounds(Ear *e, double t) { return e && t - e.loud < HUSH; }
   if ([w isEqualToString:@"ready"]) { ready = YES; if (port) [self plug]; } else if (!ready || self.pretend) { r(nil, nil); return; }
   else if ([w isEqualToString:@"listen"]) [self want:YES]; else if ([w isEqualToString:@"rest"]) [self want:NO];
   else if ([w isEqualToString:@"pick"]) [self pick:k hand:YES]; else if ([w isEqualToString:@"try"]) [self pick:k hand:NO];
-  else if ([w isEqualToString:@"allow"]) [NSWorkspace.sharedWorkspace openURL:[NSURL URLWithString:@"x-apple.systempreferences:com.apple.preference.security?Privacy_AudioCapture"]];
+  else if ([w isEqualToString:@"allow"]) { went = YES; [NSWorkspace.sharedWorkspace openURL:[NSURL URLWithString:@"x-apple.systempreferences:com.apple.preference.security?Privacy_AudioCapture"]]; }
   r(@YES, nil);
 }
 - (void)page:(NSRect)r {

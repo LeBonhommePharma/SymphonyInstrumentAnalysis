@@ -505,7 +505,7 @@
     mine.forEach(function (i) { i.onmidimessage = onMidi; }); wired = mine;
     if (!mine.length) {
       Object.keys(ringing).forEach(up); // a key held while the cable went would ring for ever
-      if (had && S.run) stop();
+      if (had && S.run) { if (S.song.live) S.told = true; else stop(); } // a song in another app plays on, so its road does too, and says what happened
       plug("ask", function () { return t(had ? "playPlugGone" : "playPlugNone"); });
     } else { var name = mine.map(function (i) { return i.name || "MIDI"; }).join(", "); plug("on", function () { return t("playPlugOn", { name: name }); }); }
   }
