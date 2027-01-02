@@ -153,7 +153,7 @@
     else if (k.mode === "wait") { var g = k.groups.slice(0, k.at); $("right").textContent = g.length ? pct(g.filter(function (x) { return x.clean; }).length / g.length) : "—"; }
     else $("right").textContent = pct(done.filter(function (n) { return n.state === "hit"; }).length / done.length);
   }
-  function idle() { if (!S.song || S.song.follow) { F.said = ""; if (!F.busy) coach(""); return; } var pads = !S.song.hasKeys; coach(t({ listen: "playSayListen", wait: pads ? "playSayWaitPads" : "playSayWait", time: pads ? "playSayTimePads" : "playSayTime" }[S.mode])); }
+  function idle() { if (!S.song || S.song.follow) { F.said = ""; if (!F.busy) coach(F.deaf ? t("playMacDeafT") : ""); return; } var pads = !S.song.hasKeys; coach(t({ listen: "playSayListen", wait: pads ? "playSayWaitPads" : "playSayWait", time: pads ? "playSayTimePads" : "playSayTime" }[S.mode])); }
 
   /** The way in: one stone per tune, its ring closing as the tune is heard, found, then played in time. On the other shelf, one per step. */
   function paintPath() {
@@ -222,7 +222,7 @@
     stop(true); renew(); var s = S.song, src = s.follow; if (src && src.gone) return F.listen(src.kind);
     forget(); sparks = []; word = null; if (box.dataset.state === "done") { show("ready"); idle(); paintStage(); }
     if (box.scrollIntoView) box.scrollIntoView({ block: "end" }); // started from a pad, the page may be anywhere
-    var token = S.starting = {}; s.used = true; if (s.live) leash();
+    var token = S.starting = {}; S.out = false; s.used = true; if (s.live) leash();
     return audible().then(function () {
       if (S.starting !== token) return;
       S.starting = null;
@@ -505,9 +505,9 @@
     mine.forEach(function (i) { i.onmidimessage = onMidi; }); wired = mine;
     if (!mine.length) {
       Object.keys(ringing).forEach(up); // a key held while the cable went would ring for ever
-      if (had && S.run) { if (S.song.live) S.told = true; else stop(); } // a song in another app plays on, so its road does too, and says what happened
-      plug("ask", function () { return t(had ? "playPlugGone" : "playPlugNone"); });
-    } else { var name = mine.map(function (i) { return i.name || "MIDI"; }).join(", "); plug("on", function () { return t("playPlugOn", { name: name }); }); }
+      if (had && S.run) { if (S.song.live) S.told = S.out = true; else stop(); } // a song in another app plays on, so its road does too, and says what happened
+      plug("ask", function () { return t(had || S.out ? "playPlugGone" : "playPlugNone"); });
+    } else { if (S.out && S.run) S.run.left = true; S.out = false; var name = mine.map(function (i) { return i.name || "MIDI"; }).join(", "); plug("on", function () { return t("playPlugOn", { name: name }); }); }
   }
   function greet() {
     if (window.HOST) return connect(); // the Mac app hands the MPK over by itself
@@ -541,7 +541,7 @@
   var gone = 0, back = false; // back: the Mac app takes the song up again once you can see it
   function pause() { if (!S.run && !(S.starting && S.song && S.song.live)) return; back = !!window.HOST && !!S.song.live; stop(); coach(t("playSayPaused")); }
   function leash() { clearTimeout(gone); if (document.hidden) gone = setTimeout(pause, 180000); }
-  document.addEventListener("visibilitychange", function () { leash(); if (document.hidden && S.run) S.run.left = true; if (document.hidden && S.run && !S.song.live) pause(); if (!document.hidden && back) { back = false; if (S.shelf === "any" && box.dataset.state === "ready") F.listen("mac"); } });
+  document.addEventListener("visibilitychange", function () { leash(); if (document.hidden && S.run) S.run.left = true; if (document.hidden && S.run && !S.song.live) pause(); if (!document.hidden && back) { back = false; if (S.shelf === "any" && !S.run) F.listen("mac"); } });
 
   /* ───────── Buttons ───────── */
   function pick(id, fn) { $(id).addEventListener("click", function (e) { var b = e.target.closest("button"); if (b && b.dataset.v) fn(b.dataset.v); }); }

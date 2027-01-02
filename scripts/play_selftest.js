@@ -409,6 +409,7 @@ group("the words and the page");
   const packs = {}, box = { I18N: { extend: p => Object.assign(packs, p) } }; vm.runInNewContext(fs.readFileSync(path.join(PLAY, "words.js"), "utf8"), box);
   const en = packs.en, fr = packs.fr, holes = s => (s.match(/\{\w+\}/g) || []).sort().join();
   same("English and French hold the same lines", Object.keys(en).filter(k => !(k in fr)).concat(Object.keys(fr).filter(k => !(k in en))), []);
+  fs.readFileSync(path.join(PLAY, "words.js"), "utf8").split(/\n  (?=en: |fr: )/).slice(1).forEach(b => { const k = [...b.replace(/"(?:[^"\\]|\\.)*"/g, '""').matchAll(/(\w+): ""/g)].map(m => m[1]); same("no name stands for two lines, " + b.slice(0, 2), k.filter((x, i) => k.indexOf(x) < i), []); });
   same("with the same blanks", Object.keys(en).filter(k => holes(en[k]) !== holes(fr[k])), []);
   const html = fs.readFileSync(path.join(PLAY, "index.html"), "utf8"), app = fs.readFileSync(path.join(PLAY, "app.js"), "utf8"), hub = fs.readFileSync(path.join(ROOT, "docs", "i18n.js"), "utf8"), follow = fs.readFileSync(path.join(PLAY, "follow.js"), "utf8");
   const asked = [...html.matchAll(/data-i18n(?:-\w+)?="(\w+)"/g)].map(m => m[1]).concat([...(app + follow + fs.readFileSync(path.join(PLAY, "score.js"), "utf8")).matchAll(/"(play[A-Z]\w*)"/g)].map(m => m[1]));

@@ -103,7 +103,7 @@
     F.live = function (r, ms) {
       var src = F.src, L = src.live, s = S.song, k = S.take, away = r.locked && (r.left || ms - r.last > 1000), news = L.think(3, function () { return performance.now(); }), sec = src.second(ms); r.last = ms; r.left = false; // away: the page was out of sight
       if (src.look) src.look(ms);
-      r.hold = L.still > 0 || !!src.dry; // the song may have stopped: until it sounds again or the silence is known for one, no note is called missed
+      r.hold = L.still > 0 || !!src.dry || !!S.out; // the song may have stopped: until it sounds again or the silence is known for one, no note is called missed. Nor while the MPK is unplugged
       if (!L.at || L.quiet) { // a pause, the end of a song, or the person said the beat is wrong: what was due since then is nobody's miss
         if (r.locked && !r.gap) { var from = L.at ? Math.min(r.pos, L.pos(L.ear.seconds - L.still)) : r.pos; P.only(s, k, function (n) { return n.state; }); grade(from); F.shut = F.runs.length; A.notes(); r.gap = true; }
         return false;
@@ -201,13 +201,13 @@
      */
     F.hearMac = function () {
       if (S.run || F.busy) return Promise.resolve();
-      A.empty(); $("fileSay").textContent = ""; var job = F.busy = { name: t("playNowMac") }, src = coming("mac", job.name, host.rate, function (ms) { return ms / 1000 - host.late; }), fed = 0, patience = 15, tried = 0;
-      src.who = null; src.id = "";
+      A.empty(); $("fileSay").textContent = ""; var job = F.busy = { name: t("playNowMac") }, src = coming("mac", job.name, host.rate, function (ms) { return ms / 1000 - host.late; }), fed = 0, patience = 15, tried = 0, ear = null, calm = 0;
+      A.paint(); src.who = null; src.id = src.title = "";
       function named(s) { return s.title ? s.title + (s.by ? ", " + s.by : "") : s.key ? s.name || t("playThisMac") : t("playNowMac"); }
-      host.onsound = function (x, end) { if (F.src !== src && F.busy !== job) return; fed = performance.now(); src.got(x, end); };
+      var mine = host.onsound = function (x, end) { if (F.src !== src && F.busy !== job) return; fed = performance.now(); src.got(x, end); };
       host.onsong = function (s) {
         var was = src.who, anew = was && was.key && ((s.key && s.key !== was.key) || (s.id && s.id !== src.id)); if (!s.key && was) s.name = was.name; // it fell silent: its name stays until another one sounds
-        if (anew && src.on && src.live.ear.seconds > src.live.start) { if (src.live.at) F.keep(); src.live.begin(); } src.id = s.id || (was && was.key === s.key ? src.id : ""); src.who = s; src.title = s.title; src.name = named(s);
+        if (anew && src.on && src.live.ear.seconds > src.live.start) { if (src.live.at) F.keep(); src.live.begin(); } src.id = s.id || (was && was.key === s.key ? src.id : ""); src.who = s; src.title = s.title || (was && !s.id && (!s.key || s.key === was.key) ? src.title : ""); src.name = named(s);
         if (F.src === src && S.song) { S.song.title = src.name; F.hud(S.run ? S.run.pos : 0); } F.apps();
       };
       /** Is this a song? It has a beat, and most of its last sixteen beats have a chord. A game's noise can look like a beat for a while, but not like chords. */
@@ -215,15 +215,16 @@
       /** Once a frame: an app that was closed sends nothing at all, which is silence too. And where no song is found for long while another app sounds, it may be over there. */
       src.look = function (ms) {
         var L = src.live, o = src.who && src.who.others || []; if (!fed) fed = ms; src.dry = ms - fed > 250; if (ms - fed > 1500 && !L.quiet) L.push(new Float32Array(Math.round(1.6 * host.rate)));
-        if (song(L)) patience = 15; else if (!L.quiet && o.length && !src.hand && L.ear.seconds - L.start > patience) { patience *= 2; host.lookIn(o[tried++ % o.length].key); }
+        if (L !== ear) { ear = L; calm = L.start; } if (song(L) || (L.at && src.id)) { patience = 15; calm = L.ear.seconds; } // also a beat in an app that names its song: a drum solo has no chords
+        else if (!L.quiet && o.length && !src.hand && L.ear.seconds - Math.max(L.start, calm) > patience) { patience *= 2; host.lookIn(o[tried++ % o.length].key); }
       };
       src.pick = function (key) { src.hand = true; host.pick(key); };
       src.close = function () { host.onsound = host.onsong = null; host.rest(); F.apps(); };
       return Promise.all([host.listen(), A.wake()]).then(function (x) {
-        if (F.busy !== job) { src.close(); return null; } if (!x[1]) { src.close(); throw new Error(t("playNoSound")); } ready(src); return A.start();
-      }).catch(function (e) { if (e && e.name === "DeafMac") { if (F.busy === job) { F.busy = null; F.deaf = true; A.coach(""); A.paint(); } return; } fail(e, job); });
+        if (F.busy !== job) { if (host.onsound === mine) src.close(); return null; } if (!x[1]) { src.close(); throw new Error(t("playNoSound")); } ready(src); return A.start();
+      }).catch(function (e) { if (e && e.name === "DeafMac") { if (F.busy === job) { F.busy = null; F.deaf = true; A.paint(); } return; } fail(e, job); });
     };
-    if (host) host.onmay = function (m) { if (m === "asking" && F.busy) A.coach(t("playMacAsk")); if (m === "yes" && F.deaf) { F.deaf = false; if (S.shelf === "any" && !F.src) F.hearMac(); else A.paint(); } };
+    if (host) host.onmay = function (m) { if (m === "asking" && F.busy) A.coach(t("playMacAsk")); if (m === "yes" && F.deaf) { F.deaf = false; if (S.shelf === "any" && !F.src) F.hearMac(); else A.paint(); } if (m === "no" && S.run && F.src && F.src.kind === "mac") { A.end(); F.hearMac(); } }; // taken back in the middle of a song: what was played counts, and the card says what to switch on
     /** The apps that sound right now, the one that is followed pressed in. */
     F.apps = function () {
       var box = $("from"), src = F.src, s = src && src.kind === "mac" && !src.gone && src.who; box.hidden = !(s && (s.key || s.others.length)); if (box.hidden) { box.replaceChildren(); return; }
@@ -246,7 +247,7 @@
         return Promise.resolve().then(function () { return D.listen(ctx, x[0], src.got); }).catch(function (e) { drop(x[0]); throw e; }).then(function (close) { if (F.busy !== job) { close(); return null; } src.close = close; track.onended = function () { src.gone = true; if (S.run && F.src === src) A.end(); }; ready(src); return A.start(); });
       }).catch(function (e) { fail(e, job); });
     };
-    F.close = function () { F.busy = null; if (F.src && F.src.rest) F.src.rest(); F.src = null; F.runs = []; F.chart = null; };
+    F.close = function () { if (F.deaf) { F.deaf = false; host.rest(); } F.busy = null; if (F.src && F.src.rest) F.src.rest(); F.src = null; F.runs = []; F.chart = null; };
 
     /* ───────── Songs it has heard, kept as chords ───────── */
     /** Only what was heard goes in, on a count that stands: not what the page filled in, and nothing while the beat is being looked for. */

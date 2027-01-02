@@ -43,11 +43,17 @@ jobs:
         timeout-minutes: 2
         run: |
           bash mac/test/allow.sh yes /opt/hca/hosted-compute-agent /usr/local/opt/runner/provisioner/provisioner /bin/bash
-          build/beep BlackHole2ch_UID 512 build/times.txt & p=$!; sleep 1; build/clock $p build/times.txt 512; kill $p
-          log show --last 1m --predicate 'process == "tccd"' --style compact 2>/dev/null | grep "AUTHREQ_RESULT\|ATTRIBUTION.*clock\|Prompt\|prompt" | cut -c1-420 | tail -12
+          bad=0; for d in BlackHole2ch_UID "AVIODevice 2"; do echo "$d"; build/beep "$d" 512 build/times.txt & p=$!; sleep 1; build/clock $p build/times.txt 512 || bad=1; kill $p; done
+          log show --last 1m --predicate 'process == "tccd"' --style compact 2>/dev/null | grep "AUTHREQ_RESULT\|ATTRIBUTION.*clock\|Prompt\|prompt" | cut -c1-420 | tail -12; exit $bad
       - name: Play to it
         timeout-minutes: 12
-        run: node mac/test/run.js build
+        run: node mac/test/run.js build >play.txt 2>&1
+      - name: What came of it
+        if: always()
+        run: cat play.txt
+      - name: What it looked like
+        if: always()
+        run: cat /tmp/mpk-test/pics.txt
       - name: What the Mac said about the permission
         if: failure()
         run: log show --last 15m --predicate 'process == "tccd" AND eventMessage CONTAINS "mpk-play-along"' --style compact 2>/dev/null | cut -c1-500 | tail -40

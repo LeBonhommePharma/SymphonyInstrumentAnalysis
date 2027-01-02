@@ -15,9 +15,12 @@ SCRIPTS = ["../i18n.js", "words.js", "midi.js", "score.js", "sound.js", "stage.j
 CSP = "default-src 'none'; script-src 'unsafe-inline' blob:; worker-src blob:; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; media-src blob:; connect-src 'none'; form-action 'none'; base-uri 'none'"
 # What the finished program must not be able to do, by the names of the Mac's own calls: press keys, move the mouse, look at screens or into other
 # programs, use a network, or write sound or anything else to a file.
-BANNED = (r"(^|[^A-Za-z_$0-9])_(CGEvent|CGPost|CGWarp|CGWindow|CGDisplay|CGPreflight|CGRequest|AXIs|AXUI|AXObserver|IOHID|IOConnect|SCStream|task_for_pid|mach_vm|vm_read|proc_pidinfo|ptrace|socket|connect|getaddrinfo|CFSocket|CFNetwork|nw_|OSAKit|AudioFile|ExtAudioFile|AudioQueue|fopen|fwrite|open|creat|write|system|popen|posix_spawn|fork|exec)[A-Za-z_$0-9]*$"
+BANNED = (r"(^|[^A-Za-z_$0-9])_(CGEvent|CGPost|CGWarp|CGWindow|CGDisplay|CGPreflight|CGRequest|AXIs|AXUI|AXObserver|IOHID|IOConnect|SCStream|task_for_pid|mach_vm|vm_read|proc_pidinfo|ptrace|socket|connect|getaddrinfo|CFSocket|CFNetwork|nw_|OSAKit|AudioFile|ExtAudioFile|AudioQueue|fopen|fwrite|open|creat|write|system|popen|posix_spawn|fork|exec|pread|pwrite|send|recv|CFWriteStream|CFReadStream|CFHTTP|CFHost|CFURLWrite|CGImageDestination|NSClassFromString)[A-Za-z_$0-9]*$"
           r"|_OBJC_CLASS_._(NSURLSession|NSURLConnection|NSAppleScript|OSAScript|SCStream|NSTask|NWConnection|NSFileHandle|NSOutputStream|AVAudioFile|AVAudioRecorder|AVCapture|AVAssetWriter|CGEvent)")
 
+# and the names of things it could ask for by name while it runs: messages to objects, and functions looked up by their name
+WORDS = ("CGEvent|CGPost|CGWindowList|CGDisplayCreate|AXUIElement|AXIsProcess|IOHID|SCStream|SCShareable|NSURLSession|NSURLConnection|NSAppleScript|OSAScript|NSTask|NSFileHandle|NSOutputStream|AVAudioFile|AVAudioRecorder|AVCapture|AVAssetWriter"
+         "|writeToFile|writeToURL|createFileAtPath|dataTaskWith|uploadTaskWith|downloadTaskWith|posix_spawn|getaddrinfo|CFWriteStream|CGImageDestination")
 
 def read(path):
     return path.read_text(encoding="utf8")
@@ -67,7 +70,7 @@ def installer(h):
     icon = base64.encodebytes((HERE / "icon.icns").read_bytes()).decode().rstrip("\n")
     doc.append(f"base64 --decode > \"$app/Resources/icon.icns\" <<'END_OF_ICON'\n{icon}\nEND_OF_ICON")
     assert "'" not in BANNED, "it stands between single quotes"
-    return once(once(read(HERE / "install.sh"), "#FILES#", "\n".join(doc)), "#BANNED#", BANNED)
+    return once(once(read(HERE / "install.sh"), "#FILES#", "\n".join(doc)), "#BANNED#", BANNED).replace("#WORDS#", WORDS)
 
 
 if __name__ == "__main__":
