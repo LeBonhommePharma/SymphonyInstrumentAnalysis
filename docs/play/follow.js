@@ -188,8 +188,8 @@
     F.open = function (file) { return /\.midi?$/i.test(file.name) || /midi/.test(file.type || "") ? F.midi(file) : F.sound(file); };
     /** A song that comes in while it plays. rate: samples a second. ear(ms): the second of that sound in your ears at a moment of the page. */
     function coming(kind, name, rate, ear) {
-      var off = null, src = { kind: kind, name: name, live: new H.Live(rate) };
-      src.got = function (y, end) { var L = src.live; if (!src.on) return; var gap = off === null ? 0 : end - off - (L.ear.seconds + y.length / rate); if (gap > 0.1 && gap < 5) L.push(new Float32Array(Math.round(gap * rate))); L.push(y); off = end - L.ear.seconds; if ((global.document || {}).hidden) L.think(8, function () { return performance.now(); }); }; // no frames are drawn on a hidden page, but the ear goes on
+      var off = null, hole = kind === "mac" ? 0.01 : 0.1, src = { kind: kind, name: name, live: new H.Live(rate) }; // hole: seconds of sound that never came, from where on they are put back as silence, so the beats after it stay where they are. The Mac's stamps are exact; a browser's can jump about
+      src.got = function (y, end) { var L = src.live; if (!src.on) return; var gap = off === null ? 0 : end - off - (L.ear.seconds + y.length / rate); if (gap > hole && gap < 5) L.push(new Float32Array(Math.round(gap * rate))); L.push(y); off = end - L.ear.seconds; if ((global.document || {}).hidden) L.think(8, function () { return performance.now(); }); }; // no frames are drawn on a hidden page, but the ear goes on
       src.second = function (ms) { return ear(ms) - (off === null ? 0 : off); };
       src.begin = function () { src.live = new H.Live(rate); off = null; src.on = true; };
       src.rest = function () { src.on = false; src.gone = true; if (src.close) src.close(); }; // Stop means stop: to go on, the page asks again
