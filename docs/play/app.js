@@ -217,7 +217,7 @@
 
   /* ───────── Starting, running, ending ───────── */
   function start() {
-    if (!S.song) { coach(t("playAnyFirst")); return Promise.resolve(); }
+    if (!S.song) { if (window.HOST) return F.listen("mac"); coach(t("playAnyFirst")); return Promise.resolve(); }
     if (S.starting && S.song.live) return Promise.resolve(); // it is on its way
     stop(true); renew(); var s = S.song, src = s.follow; if (src && src.gone) return F.listen(src.kind);
     forget(); sparks = []; word = null; if (box.dataset.state === "done") { show("ready"); idle(); paintStage(); }
@@ -262,7 +262,7 @@
     var r = S.run; if (!r) return;
     var now = performance.now(), s = S.song;
     if (s.live) {
-      var on = F.live(r, now); $("hearing").hidden = on; box.dataset.hears = on ? "yes" : "no"; if (!on) $("hearS").textContent = t(F.quiet ? "playQuiet" : "playHearing"); if (!V) notes();
+      var on = F.live(r, now); $("hearing").hidden = on; box.dataset.hears = on ? "yes" : "no"; if (!on) { var say = F.hearing(); if ($("hearS").textContent !== say) $("hearS").textContent = say; } if (!V) notes();
       if (on) { if (!r.hold) passed(r); F.hud(r.pos); }
     } else if (r.mode === "wait") {
       // The road runs up to the next note and stands there until the right key goes down. A recording runs and stands with it.
@@ -510,6 +510,7 @@
     } else { var name = mine.map(function (i) { return i.name || "MIDI"; }).join(", "); plug("on", function () { return t("playPlugOn", { name: name }); }); }
   }
   function greet() {
+    if (window.HOST) return connect(); // the Mac app hands the MPK over by itself
     if (!window.isSecureContext || !navigator.requestMIDIAccess || framed()) return connect();
     plug("ask", function () { return t("playPlugAsk"); });
     // Already allowed on an earlier visit: no button needed.
@@ -537,10 +538,10 @@
   window.addEventListener("keyup", function (e) { up("c" + e.code); });
   window.addEventListener("blur", function () { Object.keys(ringing).forEach(up); });
   /** Leaving the page stops a song, except one that plays by itself: you may be in its tab, pressing play. But nobody is listened to for long behind their back, however the take began. */
-  var gone = 0;
-  function pause() { if (!S.run && !(S.starting && S.song && S.song.live)) return; stop(); coach(t("playSayPaused")); }
+  var gone = 0, back = false; // back: the Mac app takes the song up again once you can see it
+  function pause() { if (!S.run && !(S.starting && S.song && S.song.live)) return; back = !!window.HOST && !!S.song.live; stop(); coach(t("playSayPaused")); }
   function leash() { clearTimeout(gone); if (document.hidden) gone = setTimeout(pause, 180000); }
-  document.addEventListener("visibilitychange", function () { leash(); if (document.hidden && S.run) S.run.left = true; if (document.hidden && S.run && !S.song.live) pause(); });
+  document.addEventListener("visibilitychange", function () { leash(); if (document.hidden && S.run) S.run.left = true; if (document.hidden && S.run && !S.song.live) pause(); if (!document.hidden && back) { back = false; if (S.shelf === "any" && box.dataset.state === "ready") F.listen("mac"); } });
 
   /* ───────── Buttons ───────── */
   function pick(id, fn) { $(id).addEventListener("click", function (e) { var b = e.target.closest("button"); if (b && b.dataset.v) fn(b.dataset.v); }); }
@@ -562,7 +563,7 @@
   function openFile(file) { if (S.shelf !== "any") shelf("any"); return F.open(file); }
   $("file").onchange = function () { if (this.files[0]) openFile(this.files[0]); this.value = ""; };
   $("part").onchange = function () { F.partTo(+this.value); };
-  pick("shelf", shelf); $("wayFile").onclick = function () { $("file").click(); }; $("wayTab").onclick = function () { F.listen("tab"); }; $("wayRoom").onclick = function () { F.listen("room"); };
+  pick("shelf", shelf); $("wayFile").onclick = function () { $("file").click(); }; $("wayTab").onclick = function () { F.listen("tab"); }; $("wayRoom").onclick = function () { F.listen("room"); }; $("wayMac").onclick = function () { if (F.deaf) window.HOST.allow(); else F.listen("mac"); };
   $("other").onclick = function () { F.pin = undefined; empty(); };
   $("easier").onclick = function () { step(-1); }; $("harder").onclick = function () { step(1); }; $("slowBeat").onclick = $("halfBeat").onclick = function () { F.fold(2); }; $("fastBeat").onclick = $("twiceBeat").onclick = function () { F.fold(0.5); }; $("inThree").onclick = $("countIn").onclick = function () { F.meter(+this.dataset.n); }; $("oneHere").onclick = function () { F.one(performance.now()); };
   box.addEventListener("dragover", function (e) { e.preventDefault(); }); box.addEventListener("drop", function (e) { e.preventDefault(); var f = e.dataTransfer && e.dataTransfer.files[0]; if (f) openFile(f); });
@@ -574,7 +575,8 @@
   if (document.fonts && document.fonts.load) Promise.all(["700 16px 'JetBrains Mono'", "700 64px 'Space Grotesk'"].map(function (f) { return document.fonts.load(f); })).then(paintStage, function () { });
 
   F = PLAY_FOLLOW.make({ S: S, t: t, $: $, kept: kept, keep: keep, html: html, svg: svg, coach: coach, noteName: noteName, wake: wake, heardAt: heardAt, choose: choose, empty: empty, start: start, end: end, paint: paint, notes: notes, span: function () { return V.span; } });
-  if (kept.shelf === "any") shelf("any"); else choose(lesson());
+  if (kept.shelf === "any" || window.HOST) shelf("any"); else choose(lesson());
   greet();
+  if (window.HOST) window.HOST.open().then(function () { if (!S.run && S.shelf === "any" && !F.src && !F.busy) F.listen("mac"); }); // opened to play along: it listens at once
   window.PLAY = { S: S, view: function () { paintStage(); return V; }, stage: function () { return stage; }, onMidi: onMidi, start: start, stop: stop, choose: choose, openFile: openFile, mpk: mpk, tick: tick, follow: F, shelf: shelf, step: step }; // for the page test
 })();

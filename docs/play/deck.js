@@ -2,8 +2,9 @@
  * Where a song comes from, and how the page plays one from a file.
  *
  * Three ways in: the sound of a tab or a screen (Chrome and Edge share it),
- * the microphone, and a file. Sound that is captured goes to the ear only,
- * never to the speakers and never anywhere else.
+ * the microphone, and a file. In the Mac app (mac/) there is a fourth, the app
+ * that is playing, and it hands its sound over by itself. Sound that is captured
+ * goes to the ear only, never to the speakers and never anywhere else.
  *
  * A file can be slowed down without going flat, and its beats can be pulled onto an even
  * clock: `Stretch` lays short pieces of the recording over one another, each
@@ -60,8 +61,9 @@
   /** Only Chrome and its family hand over the sound of a tab. Safari, Firefox and phones don't. */
   function canTab(nav) { nav = nav || global.navigator || {}; return !!(nav.mediaDevices && nav.mediaDevices.getDisplayMedia) && /Chrom(e|ium)\//.test(agent(nav)) && !/Android|Mobile/.test(agent(nav)); }
   function canRoom(nav) { nav = nav || global.navigator || {}; return !!(nav.mediaDevices && nav.mediaDevices.getUserMedia); }
+  /** The screen stands ready in the browser's question, because its sound is the whole computer's, whichever app plays. restrictOwnAudio keeps the notes you play here out of it. */
   function tab() {
-    var ask = { video: true, audio: Object.assign({ suppressLocalAudioPlayback: false }, RAW), systemAudio: "include", selfBrowserSurface: "exclude" };
+    var ask = { video: { displaySurface: "monitor" }, audio: Object.assign({ suppressLocalAudioPlayback: false, restrictOwnAudio: true }, RAW), systemAudio: "include", monitorTypeSurfaces: "include", selfBrowserSurface: "exclude" };
     if (global.CaptureController) { // stay on this page: without it Chrome jumps to the tab that was picked. The word for it changed once.
       var c = new global.CaptureController(); ["focus-capturing-application", "no-focus-change"].some(function (v) { try { c.setFocusBehavior(v); ask.controller = c; return true; } catch (e) { return false; } });
     }

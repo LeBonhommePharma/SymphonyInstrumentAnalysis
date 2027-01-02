@@ -32,18 +32,6 @@ jobs:
           sudo killall coreaudiod; sleep 4
       - name: When the tap hears what the ear hears
         run: |
-          mkdir -p build; python3 - <<'PY'
-          import wave, struct, math
-          w = wave.open('build/clicks.wav', 'wb'); w.setnchannels(1); w.setsampwidth(2); w.setframerate(48000); n = []
-          for i in range(48000 * 60): k = i % 24000; n.append(int(26000 * math.sin(k / 6) * math.exp(-k / 200)) if k < 2000 else 0)
-          w.writeframes(struct.pack('<%dh' % len(n), *n))
-          PY
-          for t in clock out; do xcrun clang -fobjc-arc -O2 -mmacosx-version-min=14.4 -framework Foundation -framework CoreAudio mac/test/$t.m -o build/$t || exit 1; done
+          mkdir -p build; for t in clock beep out; do xcrun clang -fobjc-arc -O2 -mmacosx-version-min=14.4 -framework Foundation -framework CoreAudio mac/test/$t.m -o build/$t || exit 1; done
           bash mac/test/allow.sh /bin/bash /opt/hca/hosted-compute-agent /opt/hca/start_hca.sh /usr/local/opt/runner/provisioner/provisioner "$PWD/build/clock"
-          build/out BlackHole2ch_UID; afplay build/clicks.wav & p=$!; sleep 1; build/clock $p BlackHole2ch_UID; kill $p
-          log show --last 3m --predicate 'process == "tccd"' --style compact 2>/dev/null | grep -i "AudioCapture\|build/clock" | cut -c1-600 | tail -25
-      - name: What a page can do in the web view
-        if: always()
-        run: |
-          mkdir -p build; xcrun clang -fobjc-arc -O2 -Wno-deprecated-declarations -mmacosx-version-min=14.4 -framework Cocoa -framework WebKit mac/test/web.m -o build/web || exit 1
-          build/web https
+          for dev in BlackHole2ch_UID AVIODevice "AVIODevice 2" NullAudioDevice_UID; do for n in 128 512 2048; do echo "== $dev"; build/beep "$dev" $n build/times.txt & p=$!; sleep 1; for m in 128 512 2048; do build/clock $p build/times.txt $m; done; kill $p; wait $p 2>/dev/null; done; done

@@ -72,6 +72,11 @@ kbd { display: none; padding: 5px 8px; border: 1px solid color-mix(in srgb, var(
 .steer { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; }
 .steer .segments { pointer-events: auto; }
 .stage:not([data-shelf="any"]) .steer, .stage[data-mode="listen"] .steer, .stage[data-hears="no"] .steer, .stage[data-hears="no"] .hud .reads, .stage:not([data-live="on"]) .caught { display: none; }
+/* In the Mac app: which app is the song. Between the two groups where there is room for it, above them where there is not. */
+.from { width: max-content; max-width: 100%; margin: 0 auto 8px; flex-wrap: wrap; justify-content: center; pointer-events: auto; }
+.from button { max-width: 15em; overflow: hidden; text-overflow: ellipsis; }
+.from button[aria-pressed="true"] { cursor: default; }
+@media (min-width: 1100px) { .stage[data-hears="yes"] .from { position: absolute; top: 0; left: 50%; max-width: calc(100% - 820px); margin: 0; transform: translateX(-50%); } }
 /* Keys that light nothing must never be a riddle: as long as no MPK is heard, the road says so. Once you play by hand, it lets you be. */
 .off { display: flex; justify-content: center; margin-top: 8px; }
 .off p { display: flex; align-items: center; gap: 12px; min-height: 58px; padding: 6px 6px 6px 16px; border: 1px solid var(--state-warn); border-radius: var(--r-lg); background: color-mix(in srgb, var(--ground) 88%, transparent); pointer-events: auto; }
